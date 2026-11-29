@@ -1,0 +1,178 @@
+/* Navigation bar layout and brand logo alignment */
+.navbar-size {
+  width: 95%;
+  margin: 0 auto;
+}
+
+nav .brand-logo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+nav .brand-logo img {
+  display: block;
+  height: 50px;
+  border-radius: 4px;
+}
+
+/* Primary page canvas using the application's coral colour theme */
+.main-body {
+  background-color: #f28487;
+  color: #ffffff;
+  min-height: calc(100vh - 64px);
+  padding-bottom: 40px;
+}
+
+/* Hero showcase image styling */
+.materialboxed-image {
+  margin: 0 auto;
+  max-height: 380px;
+  border-radius: 6px;
+}
+
+/* Action button spacing beneath the hero image */
+.action-buttons {
+  margin-top: 28px;
+  margin-bottom: 12px;
+}
+
+.click-me-button {
+  background-color: #ee6e73;
+  margin: 6px 8px;
+}
+
+/* Server-computed summary statistics panel */
+.stats-panel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  align-items: center;
+  gap: 16px;
+  border-radius: 6px;
+  padding: 16px 24px;
+}
+
+.stat-item {
+  text-align: center;
+}
+
+.stat-label {
+  display: block;
+  font-size: 0.85rem;
+  color: #616161;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stat-item strong {
+  font-size: 1.5rem;
+  color: #c94a52;
+}
+
+/* Category filter buttons */
+#category-filters {
+  margin-bottom: 12px;
+}
+
+.filter-btn {
+  margin: 4px;
+  background-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.filter-btn:hover,
+.filter-btn:focus {
+  background-color: rgba(255, 255, 255, 0.4);
+}
+
+.filter-btn.active-filter {
+  background-color: #ffffff;
+  color: #c94a52;
+  font-weight: 600;
+}
+
+/* Skill card presentation and badge styling */
+.skill-card {
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.skill-card .card-image img {
+  height: 210px;
+  object-fit: cover;
+}
+
+.skill-card .card-title {
+  font-size: 1.35rem;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.skill-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.skill-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.category-badge {
+  background-color: #fce4ec;
+  color: #ad1457;
+}
+
+.proficiency-badge {
+  background-color: #e0f2f1;
+  color: #00695c;
+}
+
+.skill-meta {
+  color: #424242;
+  font-size: 0.92rem;
+}
+
+.card-reveal,
+.card-reveal .card-title,
+.card-reveal p {
+  color: #212121;
+}
+
+.skill-reveal-meta {
+  font-size: 0.85rem;
+  margin-top: 10px;
+  margin-bottom: 16px;
+}
+
+.add-skill-trigger {
+  cursor: pointer;
+}
+
+/* Persisted supporters section */
+.supporters-section {
+  margin-top: 24px;
+}
+
+.supporters-heading {
+  display: flex;
+  align-items: center;
+  margin-top: 0;
+  margin-bottom: 16px;
+  color: #37474f;
+}
+
+.supporter-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}

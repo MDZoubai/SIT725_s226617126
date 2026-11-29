@@ -1,0 +1,35 @@
+{
+  "name": "sit725-2026-t3-4.2p",
+  "version": "1.0.0",
+  "description": "SIT725 Task 4.2P — Adding MongoDB and Mongoose persistence with server-side logic by Mohammad Zoubai",
+  "license": "MIT",
+  "author": "Mohammad Zoubai",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node seed.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MDZoubai/SIT725_s226617126.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MDZoubai/SIT725_s226617126/issues"
+  },
+  "homepage": "https://github.com/MDZoubai/SIT725_s226617126/tree/main/4.2P#readme",
+  "dependencies": {
+    "express": "^5.3.0",
+    "mongoose": "^9.13.1"
+  },
+  "keywords": [
+    "Node.js",
+    "Express",
+    "MongoDB",
+    "Mongoose",
+    "Materialize",
+    "HTML",
+    "JavaScript",
+    "CSS"
+  ]
+}
