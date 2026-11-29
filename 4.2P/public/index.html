@@ -158,6 +158,45 @@
         <!-- Dynamic skill cards container populated exclusively from MongoDB via GET /api/skills -->
         <div class="row" id="card-section"></div>
 
+        <!-- Live MongoDB & Express Route Activity Monitor displaying every request, route, and payload -->
+        <section class="row db-activity-section">
+          <div class="col s12">
+            <div class="card-panel white black-text db-activity-panel">
+              <div class="db-activity-header">
+                <div class="db-activity-title-group">
+                  <h5 class="db-activity-heading">
+                    <i class="material-icons left">storage</i>MongoDB &amp; API
+                    Activity Monitor
+                  </h5>
+                  <span
+                    id="db-connection-badge"
+                    class="db-status-badge status-pending"
+                    >Checking MongoDB...</span
+                  >
+                </div>
+                <button
+                  type="button"
+                  class="btn-small grey lighten-3 black-text waves-effect"
+                  id="clearActivityLogBtn"
+                >
+                  <i class="material-icons left">clear_all</i>Clear Log
+                </button>
+              </div>
+              <!-- Highlighted single-line summary of the most recent MongoDB operation -->
+              <div id="db-latest-status" class="db-latest-status">
+                Waiting for MongoDB activity...
+              </div>
+              <!-- Scrollable feed showing route, Mongoose operation, data sent, and data fetched -->
+              <div id="db-activity-log" class="db-activity-log">
+                <p class="grey-text">
+                  Perform any action above to inspect MongoDB operations, routes,
+                  and JSON payloads in real time.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- Registered supporters section populated from MongoDB via GET /api/users -->
         <section class="row supporters-section">
           <div class="col s12">
@@ -373,6 +412,174 @@
         </div>
         <div class="modal-footer">
           <a href="#!" class="modal-close waves-effect waves-red btn-flat"
+            >Close</a
+          >
+        </div>
+      </div>
+
+      <!-- Skill Detail & Edit Modal (opened via the 3-dot icon on any skill card) -->
+      <div id="skillDetailModal" class="modal modal-fixed-footer skill-detail-modal">
+        <div class="modal-content black-text">
+          <!-- Mode switcher allowing the user to toggle between Larger View and Edit Details -->
+          <div class="detail-modal-header">
+            <h5 id="detail-modal-heading">Skill Details</h5>
+            <div class="detail-mode-toggle">
+              <button
+                type="button"
+                class="btn-small waves-effect waves-light mode-toggle-btn active-mode"
+                id="switchToViewModeBtn"
+              >
+                <i class="material-icons left">zoom_in</i>Larger View
+              </button>
+              <button
+                type="button"
+                class="btn-small waves-effect waves-light mode-toggle-btn"
+                id="switchToEditModeBtn"
+              >
+                <i class="material-icons left">edit</i>Edit Details
+              </button>
+            </div>
+          </div>
+
+          <!-- Large-format skill preview pane -->
+          <div id="skill-view-pane">
+            <div class="detail-image-wrapper center-align">
+              <img
+                id="detail-photo"
+                class="detail-large-image"
+                src="images/livedemo.jpeg"
+                alt="Skill preview"
+              />
+            </div>
+            <div class="detail-badges">
+              <span
+                class="skill-badge category-badge"
+                id="detail-category"
+              ></span>
+              <span
+                class="skill-badge proficiency-badge"
+                id="detail-proficiency"
+              ></span>
+              <span class="skill-badge age-badge" id="detail-age"></span>
+            </div>
+            <p class="flow-text detail-summary" id="detail-summary"></p>
+            <p class="grey-text text-darken-1 detail-timestamps" id="detail-timestamps"></p>
+          </div>
+
+          <!-- Edit skill details form pane (updates MongoDB via PUT /api/skills/:id) -->
+          <div id="skill-edit-pane" class="hidden-pane">
+            <form id="editSkillForm">
+              <input type="hidden" id="edit_skill_id" name="id" />
+              <div class="row">
+                <div class="input-field col s12 m6">
+                  <input
+                    id="edit_skill_name"
+                    name="skillName"
+                    type="text"
+                    class="validate"
+                    minlength="2"
+                    maxlength="80"
+                    required
+                  />
+                  <label for="edit_skill_name">Skill Name</label>
+                </div>
+                <div class="input-field col s12 m6">
+                  <input
+                    id="edit_skill_age_months"
+                    name="ageAchievedMonths"
+                    type="number"
+                    class="validate"
+                    min="0"
+                    max="240"
+                    required
+                  />
+                  <label for="edit_skill_age_months">Age Achieved (Months)</label>
+                </div>
+              </div>
+              <div class="row">
+                <div class="input-field col s12 m6">
+                  <select id="edit_skill_category" name="category" required>
+                    <option value="Motor Skills">Motor Skills</option>
+                    <option value="Coordination">Coordination</option>
+                    <option value="Outdoor Play">Outdoor Play</option>
+                    <option value="Communication">Communication</option>
+                    <option value="Creativity">Creativity</option>
+                  </select>
+                  <label for="edit_skill_category">Skill Category</label>
+                </div>
+                <div class="input-field col s12 m6">
+                  <select
+                    id="edit_skill_proficiency"
+                    name="proficiencyLevel"
+                    required
+                  >
+                    <option value="Beginner">Beginner</option>
+                    <option value="Developing">Developing</option>
+                    <option value="Confident">Confident</option>
+                    <option value="Mastered">Mastered</option>
+                  </select>
+                  <label for="edit_skill_proficiency">Proficiency Level</label>
+                </div>
+              </div>
+              <div class="row">
+                <div class="input-field col s12">
+                  <input
+                    id="edit_skill_photo"
+                    name="photoPath"
+                    type="text"
+                    list="local-image-options"
+                    class="validate"
+                    required
+                  />
+                  <label for="edit_skill_photo"
+                    >Photo Path (choose a local image or enter an HTTP(S)
+                    URL)</label
+                  >
+                </div>
+              </div>
+              <div class="row">
+                <div class="input-field col s12">
+                  <textarea
+                    id="edit_skill_summary"
+                    name="summary"
+                    class="materialize-textarea validate"
+                    minlength="5"
+                    maxlength="500"
+                    required
+                  ></textarea>
+                  <label for="edit_skill_summary">Skill Summary</label>
+                </div>
+              </div>
+              <div class="row">
+                <div class="col s12 center-align edit-form-actions">
+                  <button
+                    type="submit"
+                    class="waves-effect waves-light btn"
+                    id="saveSkillChangesBtn"
+                  >
+                    <i class="material-icons left">save</i>Save Changes
+                  </button>
+                  <button
+                    type="button"
+                    class="waves-effect waves-grey btn-flat"
+                    id="cancelEditSkillBtn"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="waves-effect waves-red btn-flat red-text left"
+            id="detailDeleteSkillBtn"
+          >
+            <i class="material-icons left">delete</i>Remove Skill
+          </button>
+          <a href="#!" class="modal-close waves-effect waves-green btn-flat"
             >Close</a
           >
         </div>

@@ -61,6 +61,20 @@ const computeSkillStatistics = (skills) => {
 };
 
 /**
+ * Builds a consistent metadata block describing the MongoDB operation executed for a request.
+ * @param {string} collection - Target MongoDB collection name.
+ * @param {string} operation - Mongoose method invoked on the server.
+ * @param {string} detail - Short human-readable summary of the database action.
+ * @returns {{ database: string, collection: string, operation: string, detail: string }}
+ */
+const buildDbActivity = (collection, operation, detail) => ({
+  database: mongoose.connection.name || "abodiSkillsDB",
+  collection,
+  operation,
+  detail,
+});
+
+/**
  * GET /api/health
  * Reports server availability and the live MongoDB connection state.
  */
@@ -71,7 +85,13 @@ app.get("/api/health", (req, res) => {
     data: {
       server: "running",
       database: isDatabaseConnected ? "connected" : "disconnected",
+      databaseName: mongoose.connection.name || "abodiSkillsDB",
     },
+    dbActivity: buildDbActivity(
+      "system",
+      "mongoose.connection.readyState",
+      "Checked live MongoDB connection status."
+    ),
     message: isDatabaseConnected
       ? "Server and MongoDB are healthy."
       : "Server is running, but MongoDB is disconnected.",
@@ -103,6 +123,10 @@ app.get("/api/skills", async (req, res) => {
   const skills = await Skill.find(queryFilter).sort({ createdAt: 1 }).lean();
   const statistics = computeSkillStatistics(skills);
 
+  const filterDescription = queryFilter.category
+    ? `Filtered skills where category = "${queryFilter.category}" (${skills.length} record(s) fetched).`
+    : `Fetched all persisted skills (${skills.length} record(s) fetched).`;
+
   return res.status(200).json({
     statusCode: 200,
     data: skills,
@@ -111,7 +135,43 @@ app.get("/api/skills", async (req, res) => {
       categories: SKILL_CATEGORIES,
       proficiencyLevels: PROFICIENCY_LEVELS,
     },
+    dbActivity: buildDbActivity("skills", "Skill.find().sort().lean()", filterDescription),
     message: "Skills retrieved successfully.",
+  });
+});
+
+/**
+ * GET /api/skills/:id
+ * Retrieves a single persisted skill document from MongoDB by its ObjectId.
+ * Used to populate the large-format preview and edit modal with live database data.
+ */
+app.get("/api/skills/:id", async (req, res) => {
+  const { id } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({
+      statusCode: 400,
+      message: "Invalid skill identifier provided.",
+    });
+  }
+
+  const skill = await Skill.findById(id).lean();
+  if (!skill) {
+    return res.status(404).json({
+      statusCode: 404,
+      message: "Skill record not found.",
+    });
+  }
+
+  return res.status(200).json({
+    statusCode: 200,
+    data: skill,
+    dbActivity: buildDbActivity(
+      "skills",
+      "Skill.findById().lean()",
+      `Fetched skill "${skill.skillName}" for larger view and editing.`
+    ),
+    message: "Skill retrieved successfully.",
   });
 });
 
@@ -155,7 +215,85 @@ app.post("/api/skills", async (req, res) => {
   return res.status(201).json({
     statusCode: 201,
     data: createdSkill,
+    dbActivity: buildDbActivity(
+      "skills",
+      "Skill.create()",
+      `Inserted new skill "${createdSkill.skillName}" into MongoDB.`
+    ),
     message: "Skill added and saved to MongoDB.",
+  });
+});
+
+/**
+ * PUT /api/skills/:id
+ * Validates and updates an existing skill document in MongoDB by its ObjectId.
+ */
+app.put("/api/skills/:id", async (req, res) => {
+  const { id } = req.params;
+
+  // Guard against malformed MongoDB ObjectIds before attempting an update.
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return res.status(400).json({
+      statusCode: 400,
+      message: "Invalid skill identifier provided.",
+    });
+  }
+
+  const {
+    skillName,
+    category,
+    proficiencyLevel,
+    ageAchievedMonths,
+    photoPath,
+    summary,
+  } = req.body;
+
+  // Explicitly parse and verify the numeric age field prior to updating MongoDB.
+  const parsedAgeMonths = Number(ageAchievedMonths);
+  if (
+    ageAchievedMonths === undefined ||
+    ageAchievedMonths === "" ||
+    Number.isNaN(parsedAgeMonths)
+  ) {
+    return res.status(400).json({
+      statusCode: 400,
+      message: "Age achieved (in months) must be a valid number.",
+    });
+  }
+
+  // Run full Mongoose schema validators on the update and return the newly updated document.
+  const updatedSkill = await Skill.findByIdAndUpdate(
+    id,
+    {
+      skillName,
+      category,
+      proficiencyLevel,
+      ageAchievedMonths: parsedAgeMonths,
+      photoPath,
+      summary,
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    }
+  ).lean();
+
+  if (!updatedSkill) {
+    return res.status(404).json({
+      statusCode: 404,
+      message: "Skill record not found.",
+    });
+  }
+
+  return res.status(200).json({
+    statusCode: 200,
+    data: updatedSkill,
+    dbActivity: buildDbActivity(
+      "skills",
+      "Skill.findByIdAndUpdate()",
+      `Updated skill "${updatedSkill.skillName}" in MongoDB.`
+    ),
+    message: "Skill updated in MongoDB.",
   });
 });
 
@@ -185,6 +323,11 @@ app.delete("/api/skills/:id", async (req, res) => {
   return res.status(200).json({
     statusCode: 200,
     data: deletedSkill,
+    dbActivity: buildDbActivity(
+      "skills",
+      "Skill.findByIdAndDelete()",
+      `Deleted skill "${deletedSkill.skillName}" from MongoDB.`
+    ),
     message: "Skill deleted from MongoDB.",
   });
 });
@@ -199,6 +342,11 @@ app.get("/api/users", async (req, res) => {
   return res.status(200).json({
     statusCode: 200,
     data: users,
+    dbActivity: buildDbActivity(
+      "users",
+      "User.find().sort().lean()",
+      `Fetched ${users.length} registered supporter record(s) with password hashes excluded.`
+    ),
     message: "Supporters retrieved successfully.",
   });
 });
@@ -240,6 +388,11 @@ app.post("/api/users", async (req, res) => {
   return res.status(201).json({
     statusCode: 201,
     data: safeUser,
+    dbActivity: buildDbActivity(
+      "users",
+      "User.create()",
+      `Salted and hashed password server-side, then inserted supporter "${safeUser.firstName} ${safeUser.lastName}".`
+    ),
     message: "Supporter registered and saved to MongoDB.",
   });
 });
@@ -274,6 +427,11 @@ app.delete("/api/users/:id", async (req, res) => {
       lastName: deletedUser.lastName,
       email: deletedUser.email,
     },
+    dbActivity: buildDbActivity(
+      "users",
+      "User.findByIdAndDelete()",
+      `Removed supporter "${deletedUser.firstName} ${deletedUser.lastName}" from MongoDB.`
+    ),
     message: "Supporter removed from MongoDB.",
   });
 });

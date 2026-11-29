@@ -56,7 +56,9 @@ This project upgrades the Task 3.2P web application into a practical full-stack 
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Reports server and MongoDB connection status |
 | `GET` | `/api/skills` | Lists all skills (optional `?category=` filter) with server-computed statistics |
+| `GET` | `/api/skills/:id` | Retrieves a single skill document by its MongoDB ObjectId for large-format viewing and editing |
 | `POST` | `/api/skills` | Validates and saves a new skill document to MongoDB |
+| `PUT` | `/api/skills/:id` | Validates and updates an existing skill document in MongoDB |
 | `DELETE` | `/api/skills/:id` | Removes a skill document by its MongoDB ObjectId |
 | `GET` | `/api/users` | Lists all registered supporters (password hashes excluded) |
 | `POST` | `/api/users` | Validates, hashes password, and saves a supporter to MongoDB |
