@@ -1,6 +1,9 @@
 // Client-side controller communicating with the Express and MongoDB REST API.
 // All persistence, validation, password hashing, filtering, and statistics occur on the server.
 
+// Shared Materialize select options so dropdowns inside modals are never clipped.
+const MATERIALIZE_SELECT_OPTIONS = { dropdownOptions: { container: document.body } };
+
 // Track the currently selected category filter so reloads preserve the active view.
 let activeCategory = "All";
 
@@ -173,11 +176,8 @@ const requestJson = async (url, options = {}) => {
   let response;
   try {
     response = await fetch(url, {
-      headers: {
-        "Content-Type": "application/json",
-        ...(options.headers || {}),
-      },
       ...options,
+      headers: { "Content-Type": "application/json" },
     });
   } catch (networkError) {
     const durationMs = Math.round(performance.now() - startTime);
@@ -278,7 +278,7 @@ const buildSkillCardMarkup = (skill) => {
 
   return `
     <div class="col s12 m6 l4 center-align">
-      <div class="card medium skill-card" data-skill-id="${safeId}">
+      <div class="card medium skill-card">
         <div class="card-image waves-effect waves-block waves-light">
           <img class="activator" src="${safePhoto}" alt="Abodi demonstrating ${safeName}" />
         </div>
@@ -305,7 +305,7 @@ const buildSkillCardMarkup = (skill) => {
             ${safeName}
             <i class="material-icons right">close</i>
           </span>
-          <p class="card-text">${safeSummary}</p>
+          <p>${safeSummary}</p>
           <p class="grey-text text-darken-1 skill-reveal-meta">
             Category: ${safeCategory} | Proficiency: ${safeProficiency} | Age: ${safeAge} months
           </p>
@@ -368,31 +368,36 @@ const loadSkills = async (category = activeCategory) => {
 };
 
 /**
+ * Reads all skill form inputs sharing a given ID prefix (`skill` or `edit_skill`).
+ * @param {"skill"|"edit_skill"} prefix - Input ID prefix for the Add or Edit form.
+ * @returns {object} Skill payload ready to send to the Express API.
+ */
+const readSkillFormPayload = (prefix) => ({
+  skillName: $(`#${prefix}_name`).val().trim(),
+  category: $(`#${prefix}_category`).val(),
+  proficiencyLevel: $(`#${prefix}_proficiency`).val(),
+  ageAchievedMonths: $(`#${prefix}_age_months`).val().trim(),
+  photoPath: $(`#${prefix}_photo`).val().trim(),
+  summary: $(`#${prefix}_summary`).val().trim(),
+});
+
+/**
  * Collects values from the Add Skill modal, sends them to `POST /api/skills`, and refreshes the grid.
  * @param {Event} event - Form submission event.
  */
 const handleAddSkillSubmit = async (event) => {
   event.preventDefault();
 
-  const newSkillPayload = {
-    skillName: $("#skill_name").val().trim(),
-    category: $("#skill_category").val(),
-    proficiencyLevel: $("#skill_proficiency").val(),
-    ageAchievedMonths: $("#skill_age_months").val().trim(),
-    photoPath: $("#skill_photo").val().trim(),
-    summary: $("#skill_summary").val().trim(),
-  };
-
   try {
     await requestJson("/api/skills", {
       method: "POST",
-      body: JSON.stringify(newSkillPayload),
+      body: JSON.stringify(readSkillFormPayload("skill")),
     });
 
     // Reset the form cleanly and close the modal once MongoDB confirms persistence.
     $("#addSkillForm")[0].reset();
     $("#skill_photo").val("images/livedemo.jpeg");
-    $("select").formSelect({ dropdownOptions: { container: document.body } });
+    $("select").formSelect(MATERIALIZE_SELECT_OPTIONS);
     M.updateTextFields();
     $("#addSkillModal").modal("close");
 
@@ -443,9 +448,9 @@ const populateSkillDetailModal = (skill) => {
   $("#detailDeleteSkillBtn").data("id", skill._id);
 
   // Re-initialise Materialize selects and labels so pre-filled values display cleanly.
-  $("#edit_skill_category, #edit_skill_proficiency").formSelect({
-    dropdownOptions: { container: document.body },
-  });
+  $("#edit_skill_category, #edit_skill_proficiency").formSelect(
+    MATERIALIZE_SELECT_OPTIONS
+  );
   M.updateTextFields();
 };
 
@@ -498,21 +503,12 @@ const handleEditSkillSubmit = async (event) => {
     return;
   }
 
-  const updatedPayload = {
-    skillName: $("#edit_skill_name").val().trim(),
-    category: $("#edit_skill_category").val(),
-    proficiencyLevel: $("#edit_skill_proficiency").val(),
-    ageAchievedMonths: $("#edit_skill_age_months").val().trim(),
-    photoPath: $("#edit_skill_photo").val().trim(),
-    summary: $("#edit_skill_summary").val().trim(),
-  };
-
   try {
     const response = await requestJson(
       `/api/skills/${encodeURIComponent(skillId)}`,
       {
         method: "PUT",
-        body: JSON.stringify(updatedPayload),
+        body: JSON.stringify(readSkillFormPayload("edit_skill")),
       }
     );
 
@@ -670,7 +666,7 @@ $(document).ready(() => {
   $(".materialboxed").materialbox();
   $(".modal").modal();
   // Render Materialize select dropdowns inside document.body so modal scrolling never clips them.
-  $("select").formSelect({ dropdownOptions: { container: document.body } });
+  $("select").formSelect(MATERIALIZE_SELECT_OPTIONS);
 
   // Bind form submission handlers cleanly to prevent full-page reloads.
   $("#addSkillForm").on("submit", handleAddSkillSubmit);
@@ -678,19 +674,15 @@ $(document).ready(() => {
   $("#userRegistrationForm").on("submit", handleUserRegistrationSubmit);
 
   // Bind mode-switching and cancel controls inside the Larger View / Edit Details modal.
+  const resetAndSwitchDetailMode = (mode) => {
+    if (activeDetailSkill) {
+      populateSkillDetailModal(activeDetailSkill);
+    }
+    setSkillDetailModalMode(mode);
+  };
   $("#switchToViewModeBtn").on("click", () => setSkillDetailModalMode("view"));
-  $("#switchToEditModeBtn").on("click", () => {
-    if (activeDetailSkill) {
-      populateSkillDetailModal(activeDetailSkill);
-    }
-    setSkillDetailModalMode("edit");
-  });
-  $("#cancelEditSkillBtn").on("click", () => {
-    if (activeDetailSkill) {
-      populateSkillDetailModal(activeDetailSkill);
-    }
-    setSkillDetailModalMode("view");
-  });
+  $("#switchToEditModeBtn").on("click", () => resetAndSwitchDetailMode("edit"));
+  $("#cancelEditSkillBtn").on("click", () => resetAndSwitchDetailMode("view"));
   $("#detailDeleteSkillBtn").on("click", function () {
     const skillId = $(this).data("id");
     if (skillId) {

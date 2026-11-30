@@ -53,7 +53,6 @@ const disconnectDatabase = async () => {
 };
 
 module.exports = {
-  DEFAULT_MONGODB_URI,
   connectDatabase,
   disconnectDatabase,
 };

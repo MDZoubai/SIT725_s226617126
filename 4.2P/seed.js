@@ -89,6 +89,5 @@ if (require.main === module) {
 }
 
 module.exports = {
-  SAMPLE_SKILLS,
   seedDefaultSkillsIfEmpty,
 };

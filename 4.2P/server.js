@@ -5,7 +5,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 
 const { connectDatabase, disconnectDatabase } = require("./config/database");
-const { Skill, SKILL_CATEGORIES, PROFICIENCY_LEVELS } = require("./models/Skill");
+const { Skill, SKILL_CATEGORIES } = require("./models/Skill");
 const { User } = require("./models/User");
 const { seedDefaultSkillsIfEmpty } = require("./seed");
 
@@ -17,8 +17,6 @@ const PORT = Number(process.env.PORT) || 3000;
 app.use(express.static(path.join(__dirname, "public")));
 // Parse incoming JSON request bodies with a sensible payload limit.
 app.use(express.json({ limit: "1mb" }));
-// Parse URL-encoded form submissions cleanly.
-app.use(express.urlencoded({ extended: false }));
 
 /**
  * Hashes a plaintext password on the server using Node's built-in scrypt algorithm and a random salt.
@@ -57,6 +55,43 @@ const computeSkillStatistics = (skills) => {
     totalSkills,
     masteredCount,
     averageAgeMonths: Number((totalMonths / totalSkills).toFixed(1)),
+  };
+};
+
+/**
+ * Extracts and validates the shared skill fields from a POST or PUT request body.
+ * @param {object} body - Parsed JSON request payload.
+ * @returns {{ data?: object, errorMessage?: string }} Validated skill payload or error message.
+ */
+const parseSkillPayload = (body) => {
+  const {
+    skillName,
+    category,
+    proficiencyLevel,
+    ageAchievedMonths,
+    photoPath,
+    summary,
+  } = body;
+
+  // Convert the numeric age field explicitly so form strings are validated accurately.
+  const parsedAgeMonths = Number(ageAchievedMonths);
+  if (
+    ageAchievedMonths === undefined ||
+    ageAchievedMonths === "" ||
+    Number.isNaN(parsedAgeMonths)
+  ) {
+    return { errorMessage: "Age achieved (in months) must be a valid number." };
+  }
+
+  return {
+    data: {
+      skillName,
+      category,
+      proficiencyLevel,
+      ageAchievedMonths: parsedAgeMonths,
+      photoPath,
+      summary,
+    },
   };
 };
 
@@ -130,11 +165,7 @@ app.get("/api/skills", async (req, res) => {
   return res.status(200).json({
     statusCode: 200,
     data: skills,
-    meta: {
-      statistics,
-      categories: SKILL_CATEGORIES,
-      proficiencyLevels: PROFICIENCY_LEVELS,
-    },
+    meta: { statistics },
     dbActivity: buildDbActivity("skills", "Skill.find().sort().lean()", filterDescription),
     message: "Skills retrieved successfully.",
   });
@@ -180,37 +211,13 @@ app.get("/api/skills/:id", async (req, res) => {
  * Validates and saves a new developmental skill document into MongoDB.
  */
 app.post("/api/skills", async (req, res) => {
-  const {
-    skillName,
-    category,
-    proficiencyLevel,
-    ageAchievedMonths,
-    photoPath,
-    summary,
-  } = req.body;
-
-  // Convert the numeric age field explicitly so form strings are validated accurately.
-  const parsedAgeMonths = Number(ageAchievedMonths);
-  if (
-    ageAchievedMonths === undefined ||
-    ageAchievedMonths === "" ||
-    Number.isNaN(parsedAgeMonths)
-  ) {
-    return res.status(400).json({
-      statusCode: 400,
-      message: "Age achieved (in months) must be a valid number.",
-    });
+  const { data, errorMessage } = parseSkillPayload(req.body);
+  if (errorMessage) {
+    return res.status(400).json({ statusCode: 400, message: errorMessage });
   }
 
   // Create and persist the validated skill document in MongoDB.
-  const createdSkill = await Skill.create({
-    skillName,
-    category,
-    proficiencyLevel,
-    ageAchievedMonths: parsedAgeMonths,
-    photoPath,
-    summary,
-  });
+  const createdSkill = await Skill.create(data);
 
   return res.status(201).json({
     statusCode: 201,
@@ -239,44 +246,16 @@ app.put("/api/skills/:id", async (req, res) => {
     });
   }
 
-  const {
-    skillName,
-    category,
-    proficiencyLevel,
-    ageAchievedMonths,
-    photoPath,
-    summary,
-  } = req.body;
-
-  // Explicitly parse and verify the numeric age field prior to updating MongoDB.
-  const parsedAgeMonths = Number(ageAchievedMonths);
-  if (
-    ageAchievedMonths === undefined ||
-    ageAchievedMonths === "" ||
-    Number.isNaN(parsedAgeMonths)
-  ) {
-    return res.status(400).json({
-      statusCode: 400,
-      message: "Age achieved (in months) must be a valid number.",
-    });
+  const { data, errorMessage } = parseSkillPayload(req.body);
+  if (errorMessage) {
+    return res.status(400).json({ statusCode: 400, message: errorMessage });
   }
 
   // Run full Mongoose schema validators on the update and return the newly updated document.
-  const updatedSkill = await Skill.findByIdAndUpdate(
-    id,
-    {
-      skillName,
-      category,
-      proficiencyLevel,
-      ageAchievedMonths: parsedAgeMonths,
-      photoPath,
-      summary,
-    },
-    {
-      returnDocument: "after",
-      runValidators: true,
-    }
-  ).lean();
+  const updatedSkill = await Skill.findByIdAndUpdate(id, data, {
+    returnDocument: "after",
+    runValidators: true,
+  }).lean();
 
   if (!updatedSkill) {
     return res.status(404).json({
@@ -515,5 +494,4 @@ if (require.main === module) {
 
 module.exports = {
   app,
-  startServer,
 };

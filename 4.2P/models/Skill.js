@@ -95,6 +95,4 @@ const Skill = mongoose.model("Skill", skillSchema);
 module.exports = {
   Skill,
   SKILL_CATEGORIES,
-  PROFICIENCY_LEVELS,
-  isValidPhotoPath,
 };
