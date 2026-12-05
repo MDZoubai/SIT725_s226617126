@@ -6,165 +6,750 @@
   Served automatically at '/' by Express static middleware configured in
   server.js (`app.use(express.static(path.join(__dirname, 'public')))`).
 
-  On page load, this view uses the browser's Fetch API to request
-  GET /api/books (routed via routes/books.routes.js ->
-  controllers/books.controller.js -> services/books.service.js) and renders
-  a clean list showing each book's title and author using vanilla HTML, CSS,
-  and JavaScript only.
+  User flow:
+    1. On initial load, displays the header with student ID s226617126,
+       instruction text, and the "Get all books" button.
+    2. Clicking "Get all books" calls GET /api/books and renders an interactive
+       list displaying only each book's title and price in AUD.
+    3. Clicking any book in the list calls GET /api/books/:id and displays the
+       full details (Title, Author, Year, Genre, Summary, Price (AUD)) for only
+       that single selected book at a given time.
+
+  Built strictly with vanilla HTML, CSS, and JavaScript (no external frameworks
+  or CSS/JS libraries).
 -->
 <!DOCTYPE html>
 <html lang="en-AU">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Books Catalogue</title>
+  <title>Books Catalogue — s226617126</title>
   <style>
-    /* Minimal vanilla CSS styling: clean typography, comfortable spacing, and
-       a subtle neutral colour palette without any external CSS frameworks. */
+    /* Design tokens: warm literary parchment canvas paired with deep ocean teal
+       and terracotta accents, crafted purely in vanilla CSS. */
+    :root {
+      --bg-canvas: #f5f2eb;
+      --bg-card: #ffffff;
+      --bg-subtle: #faf8f4;
+      --bg-selected: #edf6f8;
+      --border-warm: #e4ddd0;
+      --border-strong: #cfc5b4;
+      --ink-primary: #1b2832;
+      --ink-secondary: #516270;
+      --ink-muted: #70808d;
+      --accent-teal: #0f5c6e;
+      --accent-teal-hover: #0b4755;
+      --accent-teal-soft: rgba(15, 92, 110, 0.12);
+      --accent-terracotta: #c86432;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-text: #991b1b;
+      --shadow-card: 0 10px 30px rgba(27, 40, 50, 0.07), 0 2px 6px rgba(27, 40, 50, 0.04);
+      --shadow-button: 0 4px 12px rgba(15, 92, 110, 0.24);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
     * {
       box-sizing: border-box;
     }
 
     body {
       margin: 0;
-      padding: 2rem 1rem;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      background-color: #f6f8fa;
-      color: #1f2933;
-      line-height: 1.5;
+      min-height: 100vh;
+      padding: 2.5rem 1.25rem 3.5rem;
+      font-family: var(--font-sans);
+      color: var(--ink-primary);
+      line-height: 1.6;
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(15, 92, 110, 0.07) 0%, transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(200, 100, 50, 0.07) 0%, transparent 42%);
     }
 
-    /* Centred main container for the catalogue card. */
-    main {
-      max-width: 680px;
+    /* Centred page shell that widens gracefully when the catalogue is revealed. */
+    .page-shell {
+      max-width: 960px;
       margin: 0 auto;
-      background-color: #ffffff;
-      border: 1px solid #d9e2ec;
-      border-radius: 8px;
-      padding: 1.75rem 2rem;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+
+    /* Hero header card displayed on initial page load. */
+    .hero-card {
+      position: relative;
+      overflow: hidden;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: var(--radius-lg);
+      padding: 2.25rem 2.5rem;
+      box-shadow: var(--shadow-card);
+    }
+
+    /* Dual-tone top accent stripe inspired by editorial book covers. */
+    .hero-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: linear-gradient(90deg, var(--accent-teal) 0%, var(--accent-teal) 68%, var(--accent-terracotta) 68%, var(--accent-terracotta) 100%);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .brand-emblem {
+      flex-shrink: 0;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--accent-teal), #15758a);
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 92, 110, 0.2);
+    }
+
+    .hero-kicker {
+      margin: 0 0 0.2rem 0;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-terracotta);
     }
 
     h1 {
-      margin: 0 0 0.25rem 0;
-      font-size: 1.75rem;
-      color: #102a43;
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.6vw, 2rem);
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--ink-primary);
     }
 
-    .subtitle {
-      margin: 0 0 1.5rem 0;
-      color: #627d98;
-      font-size: 0.95rem;
+    .hero-instruction {
+      margin: 0.85rem 0 1.5rem 0;
+      font-size: 1.02rem;
+      color: var(--ink-secondary);
     }
 
-    /* Status message shown while loading, when empty, or if an error occurs. */
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    /* Primary action button for loading all books from GET /api/books. */
+    .btn-primary {
+      appearance: none;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(180deg, #136c81 0%, var(--accent-teal) 100%);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      padding: 0.8rem 1.55rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      box-shadow: var(--shadow-button);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, var(--accent-teal) 0%, var(--accent-teal-hover) 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(15, 92, 110, 0.28);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn-primary:focus-visible {
+      outline: 3px solid var(--accent-terracotta);
+      outline-offset: 3px;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
+    /* Inline status banner for loading, empty-state, or error feedback. */
     #statusMessage {
-      margin: 0 0 1rem 0;
-      color: #486581;
-      font-size: 0.95rem;
+      margin: 0;
+      font-size: 0.94rem;
+      color: var(--ink-secondary);
     }
 
     #statusMessage.error {
-      color: #b91c1c;
+      color: var(--error-text);
+      background-color: var(--error-bg);
+      border: 1px solid var(--error-border);
+      border-radius: var(--radius-sm);
+      padding: 0.45rem 0.85rem;
     }
 
-    /* Unstyled list reset so each book entry appears as a neat horizontal row. */
+    /* Two-column workspace revealed only after the user clicks "Get all books". */
+    .catalogue-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+      margin-top: 1.75rem;
+      align-items: start;
+      animation: fadeUp 0.28s ease-out;
+    }
+
+    /* Expand into a balanced split view once a single book is selected. */
+    .catalogue-workspace.has-selection {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    }
+
+    .panel {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 1.15rem 1.5rem;
+      background-color: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-warm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .panel-hint {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    /* Interactive book list displaying ONLY each book's title and price (AUD). */
     #booksList {
       list-style: none;
       margin: 0;
-      padding: 0;
+      padding: 0.6rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
     }
 
-    .book-item {
-      padding: 0.85rem 0;
-      border-top: 1px solid #e4e7eb;
+    .book-item-btn {
+      width: 100%;
+      appearance: none;
+      background-color: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      padding: 0.95rem 1.1rem;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      font-family: var(--font-sans);
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
     }
 
-    .book-item:last-child {
-      border-bottom: 1px solid #e4e7eb;
+    .book-item-btn:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-warm);
+      transform: translateX(2px);
     }
 
-    .book-title {
+    .book-item-btn:focus-visible {
+      outline: 2px solid var(--accent-teal);
+      outline-offset: 2px;
+    }
+
+    .book-item-btn.is-selected {
+      background-color: var(--bg-selected);
+      border-color: var(--accent-teal);
+      box-shadow: inset 4px 0 0 var(--accent-teal);
+    }
+
+    .book-item-title {
+      font-family: var(--font-serif);
+      font-size: 1.04rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .book-item-price {
+      flex-shrink: 0;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent-teal);
+      background-color: var(--accent-teal-soft);
+      padding: 0.3rem 0.72rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .book-item-btn.is-selected .book-item-price {
+      background-color: var(--accent-teal);
+      color: #ffffff;
+    }
+
+    /* Single-book details card (displays only one selected book at a given time). */
+    .detail-body {
+      padding: 1.5rem 1.65rem 1.75rem;
+      animation: fadeUp 0.22s ease-out;
+    }
+
+    .detail-status {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 0.95rem;
+    }
+
+    .detail-status.error {
+      color: var(--error-text);
+      background-color: var(--error-bg);
+      border: 1px solid var(--error-border);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem 1rem;
+    }
+
+    /* Structured definition list for the six required book detail fields. */
+    .detail-grid {
+      margin: 0;
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: 0.85rem 1.15rem;
+      align-items: baseline;
+    }
+
+    .detail-grid dt {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+
+    .detail-grid dd {
+      margin: 0;
+      font-size: 0.98rem;
+      color: var(--ink-primary);
+      padding-bottom: 0.8rem;
+      border-bottom: 1px solid #f0ebe2;
+    }
+
+    .detail-grid dd:last-of-type {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .detail-value-title {
+      font-family: var(--font-serif);
+      font-size: 1.24rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .detail-value-genre {
+      display: inline-block;
+      font-size: 0.86rem;
       font-weight: 600;
-      color: #102a43;
+      color: var(--accent-terracotta);
+      background-color: rgba(200, 100, 50, 0.11);
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
     }
 
-    .book-author {
-      color: #486581;
+    .detail-value-summary {
+      color: var(--ink-secondary);
+      line-height: 1.65;
+    }
+
+    .detail-value-price {
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: var(--accent-teal);
+    }
+
+    .btn-close {
+      appearance: none;
+      background: transparent;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--ink-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.3rem 0.7rem;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-close:hover {
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Stack columns cleanly on narrower screens. */
+    @media (max-width: 780px) {
+      .hero-card {
+        padding: 1.75rem 1.4rem;
+      }
+
+      .catalogue-workspace.has-selection {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem;
+      }
+
+      .detail-grid dt {
+        margin-top: 0.65rem;
+      }
+
+      .detail-grid dt:first-of-type {
+        margin-top: 0;
+      }
     }
   </style>
 </head>
 <body>
-  <main>
-    <h1>Books Catalogue</h1>
-    <p class="subtitle">Read-only MVC Books API &mdash; displaying title and author</p>
+  <main class="page-shell">
+    <!-- Initial landing header matching the task specification with student ID s226617126 -->
+    <section class="hero-card" aria-labelledby="catalogueHeading">
+      <div class="hero-top">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+        </div>
+        <div>
+          <p class="hero-kicker">SIT725 &middot; MVC &amp; MongoDB</p>
+          <h1 id="catalogueHeading">Books Catalogue developed by s226617126</h1>
+        </div>
+      </div>
 
-    <!-- Live status text for loading, empty-state, or network error feedback -->
-    <p id="statusMessage" aria-live="polite">Loading books...</p>
+      <p class="hero-instruction">Click the button below to get all books from the server:</p>
 
-    <!-- Target container populated dynamically by renderBooks() below -->
-    <ul id="booksList"></ul>
+      <div class="hero-actions">
+        <button id="getAllBooksBtn" class="btn-primary" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="8" y1="6" x2="21" y2="6"></line>
+            <line x1="8" y1="12" x2="21" y2="12"></line>
+            <line x1="8" y1="18" x2="21" y2="18"></line>
+            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+          </svg>
+          <span>Get all books</span>
+        </button>
+
+        <!-- Live status text for loading, empty-state, or error feedback -->
+        <p id="statusMessage" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- Catalogue workspace: remains hidden until "Get all books" is clicked -->
+    <section id="catalogueWorkspace" class="catalogue-workspace hidden" aria-label="Books catalogue results">
+      <!-- Book list panel: displays ONLY each book's title and price in AUD -->
+      <div class="panel" aria-labelledby="listHeading">
+        <div class="panel-header">
+          <h2 id="listHeading" class="panel-title">Available Books</h2>
+          <span class="panel-hint">Select a title to view details</span>
+        </div>
+        <ul id="booksList"></ul>
+      </div>
+
+      <!-- Single-book details panel: displays only ONE clicked book at a given time -->
+      <article id="bookDetailPanel" class="panel hidden" aria-labelledby="detailHeading" aria-live="polite">
+        <div class="panel-header">
+          <h2 id="detailHeading" class="panel-title">Book Details</h2>
+          <button id="closeDetailBtn" class="btn-close" type="button" aria-label="Close book details">Close</button>
+        </div>
+        <div id="bookDetailContent" class="detail-body"></div>
+      </article>
+    </section>
   </main>
 
   <script>
     /**
-     * Client-side fetch and render script (follows the Week 5 Prac client flow).
-     * Communicates solely with the Express JSON API at GET /api/books and
-     * updates the DOM safely using textContent.
+     * Client-side controller script for the Books Catalogue UI.
+     *
+     * Communicates exclusively with the read-only Express REST API:
+     *   - GET /api/books     (triggered by clicking "Get all books")
+     *   - GET /api/books/:id (triggered by clicking an individual book item)
+     *
+     * All dynamic values are inserted safely using DOM APIs and `textContent`
+     * to prevent HTML injection.
      */
 
-    // Cache references to DOM elements used to display status feedback and the book list.
+    // Cache references to DOM elements used across the list and detail views.
+    const getAllBooksBtn = document.getElementById('getAllBooksBtn');
     const statusMessageEl = document.getElementById('statusMessage');
+    const catalogueWorkspaceEl = document.getElementById('catalogueWorkspace');
     const booksListEl = document.getElementById('booksList');
+    const bookDetailPanelEl = document.getElementById('bookDetailPanel');
+    const bookDetailContentEl = document.getElementById('bookDetailContent');
+    const closeDetailBtn = document.getElementById('closeDetailBtn');
+
+    // Track the currently active book ID and a monotonic request counter so
+    // rapid clicks never render stale responses out of order.
+    let activeBookId = null;
+    let detailRequestToken = 0;
 
     /**
-     * Renders an array of book objects into the `#booksList` unordered list,
-     * showing each book's title and author.
+     * Safely extracts a readable price string from either a getter-serialised
+     * decimal string (e.g. '29.99') or a raw MongoDB Decimal128 JSON object
+     * (e.g. { $numberDecimal: '29.99' }).
      *
-     * @param {Array<{title: string, author: string}>} books - Array from `body.data`.
+     * @param {string|Object|number} rawPrice - Price field returned by the API.
+     * @returns {string} Formatted numeric price string.
      */
-    function renderBooks(books) {
-      // Clear any previously rendered list entries before inserting fresh items.
-      booksListEl.innerHTML = '';
+    function extractPriceValue(rawPrice) {
+      if (typeof rawPrice === 'string') {
+        return rawPrice;
+      }
+      if (rawPrice && typeof rawPrice === 'object' && rawPrice.$numberDecimal) {
+        return String(rawPrice.$numberDecimal);
+      }
+      if (rawPrice !== null && rawPrice !== undefined) {
+        return String(rawPrice);
+      }
+      return '';
+    }
 
-      // Handle missing or empty arrays gracefully.
+    /**
+     * Hides the single-book detail panel and clears the active list highlight.
+     */
+    function clearBookDetail() {
+      activeBookId = null;
+      bookDetailPanelEl.classList.add('hidden');
+      catalogueWorkspaceEl.classList.remove('has-selection');
+      bookDetailContentEl.innerHTML = '';
+
+      // Remove the active highlight from every list button.
+      for (const btn of booksListEl.querySelectorAll('.book-item-btn')) {
+        btn.classList.remove('is-selected');
+        btn.setAttribute('aria-pressed', 'false');
+      }
+    }
+
+    /**
+     * Highlights the currently selected book row in the list so the user can
+     * clearly see which title's details are displayed.
+     *
+     * @param {string} selectedId - The book identifier currently being viewed.
+     */
+    function setSelectedListItem(selectedId) {
+      activeBookId = selectedId;
+      for (const btn of booksListEl.querySelectorAll('.book-item-btn')) {
+        const isCurrent = btn.dataset.bookId === selectedId;
+        btn.classList.toggle('is-selected', isCurrent);
+        btn.setAttribute('aria-pressed', String(isCurrent));
+      }
+    }
+
+    /**
+     * Renders the full details of a single book inside `#bookDetailContent`.
+     * Replaces any previously displayed book so only one book's details appear
+     * at a given time.
+     *
+     * @param {Object} book - Single book record returned by GET /api/books/:id.
+     */
+    function renderBookDetails(book) {
+      bookDetailContentEl.innerHTML = '';
+
+      const priceText = extractPriceValue(book.price);
+      const currency = book.currency || 'AUD';
+
+      // Build a semantic definition list containing the six required fields.
+      const detailList = document.createElement('dl');
+      detailList.className = 'detail-grid';
+
+      const fields = [
+        { label: 'Title:', value: book.title, valueClass: 'detail-value-title' },
+        { label: 'Author:', value: book.author, valueClass: '' },
+        { label: 'Year:', value: String(book.year), valueClass: '' },
+        { label: 'Genre:', value: book.genre, valueClass: 'detail-value-genre' },
+        { label: 'Summary:', value: book.summary, valueClass: 'detail-value-summary' },
+        { label: 'Price (AUD):', value: `${priceText} ${currency}`, valueClass: 'detail-value-price' }
+      ];
+
+      for (const field of fields) {
+        const termEl = document.createElement('dt');
+        termEl.textContent = field.label;
+
+        const descEl = document.createElement('dd');
+        if (field.valueClass) {
+          const valueSpan = document.createElement('span');
+          valueSpan.className = field.valueClass;
+          valueSpan.textContent = field.value;
+          descEl.appendChild(valueSpan);
+        } else {
+          descEl.textContent = field.value;
+        }
+
+        detailList.appendChild(termEl);
+        detailList.appendChild(descEl);
+      }
+
+      bookDetailContentEl.appendChild(detailList);
+    }
+
+    /**
+     * Fetches a single book from GET /api/books/:id when its list item is clicked
+     * and renders its details in the single-book detail panel.
+     *
+     * @param {string} bookId - Unique identifier of the clicked book (e.g. 'b1').
+     */
+    async function loadBookById(bookId) {
+      const currentToken = ++detailRequestToken;
+
+      setSelectedListItem(bookId);
+      catalogueWorkspaceEl.classList.add('has-selection');
+      bookDetailPanelEl.classList.remove('hidden');
+
+      // Show a clean loading message while awaiting the API response.
+      bookDetailContentEl.innerHTML = '';
+      const loadingEl = document.createElement('p');
+      loadingEl.className = 'detail-status';
+      loadingEl.textContent = 'Loading book details...';
+      bookDetailContentEl.appendChild(loadingEl);
+
+      try {
+        // Request the individual book record from the Express MVC endpoint.
+        const res = await fetch(`/api/books/${encodeURIComponent(bookId)}`);
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const body = await res.json();
+
+        // Ignore out-of-date responses if the user clicked another book meanwhile.
+        if (currentToken !== detailRequestToken) {
+          return;
+        }
+
+        if (!body || !body.data) {
+          throw new Error('Book data missing in server response');
+        }
+
+        renderBookDetails(body.data);
+      } catch (err) {
+        if (currentToken !== detailRequestToken) {
+          return;
+        }
+        console.error(`Error fetching book '${bookId}':`, err);
+        bookDetailContentEl.innerHTML = '';
+        const errorEl = document.createElement('p');
+        errorEl.className = 'detail-status error';
+        errorEl.textContent = 'Unable to load details for this book from the server.';
+        bookDetailContentEl.appendChild(errorEl);
+      }
+    }
+
+    /**
+     * Renders an array of books into `#booksList`, displaying ONLY each book's
+     * title and price in AUD as required by the specification.
+     *
+     * @param {Array<Object>} books - Array of books from `body.data`.
+     */
+    function renderBooksList(books) {
+      booksListEl.innerHTML = '';
+      clearBookDetail();
+
+      // Handle missing or empty collections gracefully.
       if (!Array.isArray(books) || books.length === 0) {
-        statusMessageEl.textContent = 'No books found in the catalogue.';
+        catalogueWorkspaceEl.classList.add('hidden');
+        statusMessageEl.textContent = 'No books found in the catalogue. Have you run the seed script?';
         statusMessageEl.className = '';
         return;
       }
 
-      // Clear the loading message once valid catalogue items are ready to display.
       statusMessageEl.textContent = '';
       statusMessageEl.className = '';
+      catalogueWorkspaceEl.classList.remove('hidden');
 
-      // Build each list item using DOM methods and textContent to avoid HTML injection.
+      // Create an accessible button inside each list item displaying only title + AUD price.
       for (const book of books) {
         const listItem = document.createElement('li');
-        listItem.className = 'book-item';
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'book-item-btn';
+        button.dataset.bookId = book.id;
+        button.setAttribute('aria-pressed', 'false');
 
         const titleSpan = document.createElement('span');
-        titleSpan.className = 'book-title';
+        titleSpan.className = 'book-item-title';
         titleSpan.textContent = book.title;
 
-        const separatorText = document.createTextNode(' — ');
+        const priceSpan = document.createElement('span');
+        priceSpan.className = 'book-item-price';
+        const priceText = extractPriceValue(book.price);
+        const currency = book.currency || 'AUD';
+        priceSpan.textContent = `${priceText} ${currency}`;
 
-        const authorSpan = document.createElement('span');
-        authorSpan.className = 'book-author';
-        authorSpan.textContent = book.author;
+        button.appendChild(titleSpan);
+        button.appendChild(priceSpan);
 
-        listItem.appendChild(titleSpan);
-        listItem.appendChild(separatorText);
-        listItem.appendChild(authorSpan);
+        // Clicking a book fetches its full record via GET /api/books/:id.
+        button.addEventListener('click', () => {
+          loadBookById(book.id);
+        });
+
+        listItem.appendChild(button);
         booksListEl.appendChild(listItem);
       }
     }
 
     /**
-     * Fetches the book list from GET /api/books and passes the `data` payload
-     * returned by controllers/books.controller.js into renderBooks().
+     * Fetches all books from GET /api/books when the user clicks "Get all books".
      */
-    async function loadBooks() {
+    async function loadAllBooks() {
+      getAllBooksBtn.disabled = true;
       statusMessageEl.textContent = 'Loading books...';
       statusMessageEl.className = '';
 
@@ -172,24 +757,28 @@
         // Call the read-only Books API endpoint mounted by server.js and routes/books.routes.js.
         const res = await fetch('/api/books');
 
-        // Reject non-2xx HTTP responses so they are handled uniformly in the catch block.
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
 
-        // Parse the JSON envelope `{ statusCode, data, message }` returned by the controller.
+        // Parse the standard JSON envelope `{ statusCode, data, message }`.
         const body = await res.json();
-        renderBooks(body.data);
+        renderBooksList(body.data);
       } catch (err) {
         console.error('Error fetching books:', err);
         booksListEl.innerHTML = '';
+        clearBookDetail();
+        catalogueWorkspaceEl.classList.add('hidden');
         statusMessageEl.textContent = 'Unable to load books from the server.';
         statusMessageEl.className = 'error';
+      } finally {
+        getAllBooksBtn.disabled = false;
       }
     }
 
-    // Automatically initialise the catalogue fetch as soon as the HTML document loads.
-    window.addEventListener('DOMContentLoaded', loadBooks);
+    // Wire button click handlers once DOM elements are ready.
+    getAllBooksBtn.addEventListener('click', loadAllBooks);
+    closeDetailBtn.addEventListener('click', clearBookDetail);
   </script>
 </body>
 </html>

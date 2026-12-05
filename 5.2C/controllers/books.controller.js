@@ -4,13 +4,13 @@
  * Controller Layer for the Books catalogue.
  *
  * Controllers act as the bridge between incoming HTTP routes
- * (routes/books.routes.js) and the data-access service layer
+ * (routes/books.routes.js) and the MongoDB data-access service layer
  * (services/books.service.js). Each handler reads any request parameters,
- * calls the appropriate service method, and formats a consistent JSON HTTP
- * response (including status codes and error forwarding via `next(err)`).
+ * awaits the appropriate asynchronous service method, and formats a consistent
+ * JSON HTTP response (including status codes and error forwarding via `next(err)`).
  */
 
-// Import the Books service that manages the in-memory books dataset.
+// Import the Books service that queries the MongoDB books collection.
 const booksService = require('../services/books.service');
 
 /**
@@ -24,10 +24,10 @@ const booksService = require('../services/books.service');
  * @param {import('express').Response} res - Express response object.
  * @param {import('express').NextFunction} next - Express error-forwarding callback.
  */
-exports.getAllBooks = (_req, res, next) => {
+exports.getAllBooks = async (_req, res, next) => {
   try {
-    // Request the full list of books from the service layer.
-    const books = booksService.getAllBooks();
+    // Request the full list of books from MongoDB via the service layer.
+    const books = await booksService.getAllBooks();
 
     // Send HTTP 200 OK with the serialised catalogue payload.
     res.status(200).json({
@@ -36,7 +36,7 @@ exports.getAllBooks = (_req, res, next) => {
       message: 'Books retrieved successfully'
     });
   } catch (err) {
-    // Forward unexpected runtime errors to the centralised error handler in server.js.
+    // Forward unexpected runtime or database errors to the centralised error handler in server.js.
     next(err);
   }
 };
@@ -46,19 +46,19 @@ exports.getAllBooks = (_req, res, next) => {
  *
  * Wired from: routes/books.routes.js (via controllers/index.js)
  * Extracts the `:id` route parameter, asks booksService.getBookById() for the
- * matching record, and responds with HTTP 200 if found or HTTP 404 otherwise.
+ * matching record in MongoDB, and responds with HTTP 200 if found or HTTP 404 otherwise.
  *
  * @param {import('express').Request} req - Express request containing req.params.id.
  * @param {import('express').Response} res - Express response object.
  * @param {import('express').NextFunction} next - Express error-forwarding callback.
  */
-exports.getBookById = (req, res, next) => {
+exports.getBookById = async (req, res, next) => {
   try {
     // Extract the book identifier from the URL path (e.g. /api/books/b1 -> 'b1').
     const { id } = req.params;
 
-    // Look up the book in the in-memory store via the service layer.
-    const book = booksService.getBookById(id);
+    // Look up the book in MongoDB via the service layer.
+    const book = await booksService.getBookById(id);
 
     // If no book matches the supplied ID, return a clear HTTP 404 Not Found response.
     if (!book) {
@@ -76,7 +76,7 @@ exports.getBookById = (req, res, next) => {
       message: 'Book retrieved successfully'
     });
   } catch (err) {
-    // Forward unexpected runtime errors to the centralised error handler in server.js.
+    // Forward unexpected runtime or database errors to the centralised error handler in server.js.
     next(err);
   }
 };
