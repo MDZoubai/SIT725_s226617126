@@ -1,0 +1,195 @@
+<!--
+  public/index.html
+
+  View Layer (Static Client) for the Books Catalogue application.
+
+  Served automatically at '/' by Express static middleware configured in
+  server.js (`app.use(express.static(path.join(__dirname, 'public')))`).
+
+  On page load, this view uses the browser's Fetch API to request
+  GET /api/books (routed via routes/books.routes.js ->
+  controllers/books.controller.js -> services/books.service.js) and renders
+  a clean list showing each book's title and author using vanilla HTML, CSS,
+  and JavaScript only.
+-->
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Books Catalogue</title>
+  <style>
+    /* Minimal vanilla CSS styling: clean typography, comfortable spacing, and
+       a subtle neutral colour palette without any external CSS frameworks. */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f6f8fa;
+      color: #1f2933;
+      line-height: 1.5;
+    }
+
+    /* Centred main container for the catalogue card. */
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      background-color: #ffffff;
+      border: 1px solid #d9e2ec;
+      border-radius: 8px;
+      padding: 1.75rem 2rem;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+
+    h1 {
+      margin: 0 0 0.25rem 0;
+      font-size: 1.75rem;
+      color: #102a43;
+    }
+
+    .subtitle {
+      margin: 0 0 1.5rem 0;
+      color: #627d98;
+      font-size: 0.95rem;
+    }
+
+    /* Status message shown while loading, when empty, or if an error occurs. */
+    #statusMessage {
+      margin: 0 0 1rem 0;
+      color: #486581;
+      font-size: 0.95rem;
+    }
+
+    #statusMessage.error {
+      color: #b91c1c;
+    }
+
+    /* Unstyled list reset so each book entry appears as a neat horizontal row. */
+    #booksList {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .book-item {
+      padding: 0.85rem 0;
+      border-top: 1px solid #e4e7eb;
+    }
+
+    .book-item:last-child {
+      border-bottom: 1px solid #e4e7eb;
+    }
+
+    .book-title {
+      font-weight: 600;
+      color: #102a43;
+    }
+
+    .book-author {
+      color: #486581;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Books Catalogue</h1>
+    <p class="subtitle">Read-only MVC Books API &mdash; displaying title and author</p>
+
+    <!-- Live status text for loading, empty-state, or network error feedback -->
+    <p id="statusMessage" aria-live="polite">Loading books...</p>
+
+    <!-- Target container populated dynamically by renderBooks() below -->
+    <ul id="booksList"></ul>
+  </main>
+
+  <script>
+    /**
+     * Client-side fetch and render script (follows the Week 5 Prac client flow).
+     * Communicates solely with the Express JSON API at GET /api/books and
+     * updates the DOM safely using textContent.
+     */
+
+    // Cache references to DOM elements used to display status feedback and the book list.
+    const statusMessageEl = document.getElementById('statusMessage');
+    const booksListEl = document.getElementById('booksList');
+
+    /**
+     * Renders an array of book objects into the `#booksList` unordered list,
+     * showing each book's title and author.
+     *
+     * @param {Array<{title: string, author: string}>} books - Array from `body.data`.
+     */
+    function renderBooks(books) {
+      // Clear any previously rendered list entries before inserting fresh items.
+      booksListEl.innerHTML = '';
+
+      // Handle missing or empty arrays gracefully.
+      if (!Array.isArray(books) || books.length === 0) {
+        statusMessageEl.textContent = 'No books found in the catalogue.';
+        statusMessageEl.className = '';
+        return;
+      }
+
+      // Clear the loading message once valid catalogue items are ready to display.
+      statusMessageEl.textContent = '';
+      statusMessageEl.className = '';
+
+      // Build each list item using DOM methods and textContent to avoid HTML injection.
+      for (const book of books) {
+        const listItem = document.createElement('li');
+        listItem.className = 'book-item';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'book-title';
+        titleSpan.textContent = book.title;
+
+        const separatorText = document.createTextNode(' — ');
+
+        const authorSpan = document.createElement('span');
+        authorSpan.className = 'book-author';
+        authorSpan.textContent = book.author;
+
+        listItem.appendChild(titleSpan);
+        listItem.appendChild(separatorText);
+        listItem.appendChild(authorSpan);
+        booksListEl.appendChild(listItem);
+      }
+    }
+
+    /**
+     * Fetches the book list from GET /api/books and passes the `data` payload
+     * returned by controllers/books.controller.js into renderBooks().
+     */
+    async function loadBooks() {
+      statusMessageEl.textContent = 'Loading books...';
+      statusMessageEl.className = '';
+
+      try {
+        // Call the read-only Books API endpoint mounted by server.js and routes/books.routes.js.
+        const res = await fetch('/api/books');
+
+        // Reject non-2xx HTTP responses so they are handled uniformly in the catch block.
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        // Parse the JSON envelope `{ statusCode, data, message }` returned by the controller.
+        const body = await res.json();
+        renderBooks(body.data);
+      } catch (err) {
+        console.error('Error fetching books:', err);
+        booksListEl.innerHTML = '';
+        statusMessageEl.textContent = 'Unable to load books from the server.';
+        statusMessageEl.className = 'error';
+      }
+    }
+
+    // Automatically initialise the catalogue fetch as soon as the HTML document loads.
+    window.addEventListener('DOMContentLoaded', loadBooks);
+  </script>
+</body>
+</html>
