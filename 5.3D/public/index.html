@@ -1,0 +1,2059 @@
+<!--
+  public/index.html
+
+  View Layer (Static Client) for the SIT725 Task 5.3D Books Catalogue application.
+
+  Served automatically at '/' by Express static middleware configured in
+  server.js (`app.use(express.static(path.join(__dirname, 'public')))`).
+
+  User flow:
+    1. On initial load, displays the header with student ID marker
+       (developed by Mohammad Zoubai s226617126), primary catalogue actions,
+       and the live Activity Monitor explaining events in both plain English
+       and technical terms.
+    2. Clicking "Get all books" calls GET /api/books and renders an interactive
+       list displaying only each book's title and price in AUD.
+    3. Clicking any book in the list calls GET /api/books/:id and displays the
+       full details for that single selected book, along with a safe-write
+       "Edit book" option (PUT /api/books/:id).
+    4. Clicking "Add new book" opens a safe-write creation form (POST /api/books)
+       that submits directly to the server so Mongoose schema validation,
+       duplicate-key protection (409), and unexpected-field rejection (400)
+       are demonstrably enforced server-side.
+    5. Clicking "Integrity check" verifies GET /api/integrity-check42 (204 No Content).
+
+  Built strictly with vanilla HTML, CSS, and JavaScript (no external frameworks
+  or CSS/JS libraries).
+-->
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Books Catalogue — Mohammad Zoubai (s226617126)</title>
+  <style>
+    /* Design tokens: warm literary parchment canvas paired with deep ocean teal
+       and terracotta accents, crafted purely in vanilla CSS. */
+    :root {
+      --bg-canvas: #f5f2eb;
+      --bg-card: #ffffff;
+      --bg-subtle: #faf8f4;
+      --bg-selected: #edf6f8;
+      --bg-code: #15222b;
+      --border-warm: #e4ddd0;
+      --border-strong: #cfc5b4;
+      --ink-primary: #1b2832;
+      --ink-secondary: #516270;
+      --ink-muted: #70808d;
+      --accent-teal: #0f5c6e;
+      --accent-teal-hover: #0b4755;
+      --accent-teal-soft: rgba(15, 92, 110, 0.12);
+      --accent-terracotta: #c86432;
+      --accent-terracotta-soft: rgba(200, 100, 50, 0.12);
+      --success-bg: #ecfdf5;
+      --success-border: #a7f3d0;
+      --success-text: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-text: #991b1b;
+      --shadow-card: 0 10px 30px rgba(27, 40, 50, 0.07), 0 2px 6px rgba(27, 40, 50, 0.04);
+      --shadow-button: 0 4px 12px rgba(15, 92, 110, 0.24);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 2.25rem 1.25rem 3.5rem;
+      font-family: var(--font-sans);
+      color: var(--ink-primary);
+      line-height: 1.6;
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(15, 92, 110, 0.07) 0%, transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(200, 100, 50, 0.07) 0%, transparent 42%);
+    }
+
+    /* Centred page shell for hero, catalogue workspace, forms, and live monitor. */
+    .page-shell {
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* Hero header card displayed on initial page load. */
+    .hero-card {
+      position: relative;
+      overflow: hidden;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: var(--radius-lg);
+      padding: 2rem 2.35rem;
+      box-shadow: var(--shadow-card);
+    }
+
+    /* Dual-tone top accent stripe inspired by editorial book covers. */
+    .hero-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: linear-gradient(
+        90deg,
+        var(--accent-teal) 0%,
+        var(--accent-teal) 68%,
+        var(--accent-terracotta) 68%,
+        var(--accent-terracotta) 100%
+      );
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .brand-emblem {
+      flex-shrink: 0;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, var(--accent-teal), #15758a);
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 92, 110, 0.2);
+    }
+
+    .hero-kicker {
+      margin: 0 0 0.2rem 0;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-terracotta);
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(1.42rem, 2.5vw, 1.95rem);
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--ink-primary);
+    }
+
+    .hero-instruction {
+      margin: 0.75rem 0 1.35rem 0;
+      font-size: 1rem;
+      color: var(--ink-secondary);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    /* Shared button styling in vanilla CSS. */
+    .btn-primary,
+    .btn-secondary,
+    .btn-subtle {
+      appearance: none;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-sans);
+      font-size: 0.94rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      padding: 0.72rem 1.3rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .btn-primary {
+      border: none;
+      background: linear-gradient(180deg, #136c81 0%, var(--accent-teal) 100%);
+      color: #ffffff;
+      box-shadow: var(--shadow-button);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, var(--accent-teal) 0%, var(--accent-teal-hover) 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(15, 92, 110, 0.28);
+    }
+
+    .btn-secondary {
+      border: 1px solid var(--accent-teal);
+      background-color: #ffffff;
+      color: var(--accent-teal);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--bg-selected);
+      transform: translateY(-1px);
+    }
+
+    .btn-subtle {
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-subtle);
+      color: var(--ink-secondary);
+      padding: 0.45rem 0.85rem;
+      font-size: 0.82rem;
+    }
+
+    .btn-subtle:hover:not(:disabled) {
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+    }
+
+    .btn-primary:focus-visible,
+    .btn-secondary:focus-visible,
+    .btn-subtle:focus-visible {
+      outline: 3px solid var(--accent-terracotta);
+      outline-offset: 2px;
+    }
+
+    .btn-primary:disabled,
+    .btn-secondary:disabled,
+    .btn-subtle:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    /* Inline status banner for loading, empty-state, success, or error feedback. */
+    #statusMessage {
+      margin: 0.9rem 0 0 0;
+      font-size: 0.93rem;
+      color: var(--ink-secondary);
+      min-height: 1.4rem;
+    }
+
+    #statusMessage:empty {
+      margin-top: 0;
+      min-height: 0;
+    }
+
+    .banner {
+      border-radius: var(--radius-sm);
+      padding: 0.65rem 0.95rem;
+      font-size: 0.91rem;
+      border: 1px solid transparent;
+    }
+
+    .banner.success {
+      color: var(--success-text);
+      background-color: var(--success-bg);
+      border-color: var(--success-border);
+    }
+
+    .banner.error {
+      color: var(--error-text);
+      background-color: var(--error-bg);
+      border-color: var(--error-border);
+    }
+
+    .banner.info {
+      color: var(--accent-teal);
+      background-color: var(--bg-selected);
+      border-color: #b7dde6;
+    }
+
+    .banner ul {
+      margin: 0.35rem 0 0 1.2rem;
+      padding: 0;
+    }
+
+    /* Panels */
+    .panel {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-warm);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      animation: fadeUp 0.24s ease-out;
+    }
+
+    .panel-header {
+      padding: 1.05rem 1.45rem;
+      background-color: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-warm);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .panel-hint {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    .panel-header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Two-column workspace revealed after clicking "Get all books". */
+    .catalogue-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .catalogue-workspace.has-selection {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    }
+
+    /* Interactive book list displaying ONLY each book's title and price (AUD). */
+    #booksList {
+      list-style: none;
+      margin: 0;
+      padding: 0.6rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .book-item-btn {
+      width: 100%;
+      appearance: none;
+      background-color: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      padding: 0.9rem 1.05rem;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      font-family: var(--font-sans);
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    }
+
+    .book-item-btn:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-warm);
+      transform: translateX(2px);
+    }
+
+    .book-item-btn:focus-visible {
+      outline: 2px solid var(--accent-teal);
+      outline-offset: 2px;
+    }
+
+    .book-item-btn.is-selected {
+      background-color: var(--bg-selected);
+      border-color: var(--accent-teal);
+      box-shadow: inset 4px 0 0 var(--accent-teal);
+    }
+
+    .book-item-title {
+      font-family: var(--font-serif);
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .book-item-price {
+      flex-shrink: 0;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--accent-teal);
+      background-color: var(--accent-teal-soft);
+      padding: 0.28rem 0.7rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .book-item-btn.is-selected .book-item-price {
+      background-color: var(--accent-teal);
+      color: #ffffff;
+    }
+
+    /* Single-book details card and forms */
+    .detail-body,
+    .form-body {
+      padding: 1.45rem 1.55rem 1.65rem;
+    }
+
+    .detail-grid {
+      margin: 0;
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: 0.8rem 1.1rem;
+      align-items: baseline;
+    }
+
+    .detail-grid dt {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+
+    .detail-grid dd {
+      margin: 0;
+      font-size: 0.96rem;
+      color: var(--ink-primary);
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid #f0ebe2;
+    }
+
+    .detail-grid dd:last-of-type {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .detail-value-id {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-warm);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      color: var(--ink-secondary);
+    }
+
+    .detail-value-title {
+      font-family: var(--font-serif);
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .detail-value-genre {
+      display: inline-block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--accent-terracotta);
+      background-color: var(--accent-terracotta-soft);
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+    }
+
+    .detail-value-summary {
+      color: var(--ink-secondary);
+      line-height: 1.65;
+    }
+
+    .detail-value-price {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--accent-teal);
+    }
+
+    /* Form Grid for Safe-Write Create & Edit */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem 1.15rem;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.32rem;
+    }
+
+    .form-field.full-width {
+      grid-column: 1 / -1;
+    }
+
+    .form-field label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .form-field input,
+    .form-field select,
+    .form-field textarea {
+      width: 100%;
+      padding: 0.62rem 0.78rem;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-sans);
+      font-size: 0.94rem;
+      color: var(--ink-primary);
+      background-color: #ffffff;
+    }
+
+    .form-field input:focus,
+    .form-field select:focus,
+    .form-field textarea:focus {
+      outline: none;
+      border-color: var(--accent-teal);
+      box-shadow: 0 0 0 3px var(--accent-teal-soft);
+    }
+
+    .form-field input[readonly] {
+      background-color: var(--bg-subtle);
+      color: var(--ink-muted);
+      cursor: not-allowed;
+      font-family: var(--font-mono);
+    }
+
+    .field-hint {
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+    }
+
+    .form-footer {
+      margin-top: 1.15rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .form-feedback {
+      margin-top: 1rem;
+    }
+
+    .checkbox-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+
+    /* Live Activity Monitor Panel (Plain English + Technical Terms) */
+    .monitor-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.75rem;
+      padding: 1rem 1.45rem;
+      background-color: #fbfaf7;
+      border-bottom: 1px solid var(--border-warm);
+    }
+
+    .monitor-metric {
+      background-color: #ffffff;
+      border: 1px solid var(--border-warm);
+      border-radius: var(--radius-sm);
+      padding: 0.65rem 0.85rem;
+    }
+
+    .monitor-metric-label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ink-muted);
+      margin-bottom: 0.2rem;
+    }
+
+    .monitor-metric-value {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+      word-break: break-word;
+    }
+
+    .monitor-metric-value.mono {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+    }
+
+    .monitor-feed {
+      padding: 1.15rem 1.45rem 1.4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.95rem;
+      max-height: 560px;
+      overflow-y: auto;
+    }
+
+    .monitor-entry {
+      flex-shrink: 0;
+      border: 1px solid var(--border-warm);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-subtle);
+    }
+
+    .monitor-entry-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.55rem 0.95rem;
+      background-color: #f3efe6;
+      border-bottom: 1px solid var(--border-warm);
+      border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
+      font-size: 0.8rem;
+    }
+
+    .monitor-entry-title {
+      font-weight: 700;
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .monitor-entry-time {
+      font-family: var(--font-mono);
+      color: var(--ink-muted);
+      font-size: 0.76rem;
+    }
+
+    .status-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.14rem 0.5rem;
+      border-radius: 999px;
+    }
+
+    .status-pill.ok {
+      background-color: var(--success-bg);
+      color: var(--success-text);
+      border: 1px solid var(--success-border);
+    }
+
+    .status-pill.warn {
+      background-color: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid var(--warn-border);
+    }
+
+    .status-pill.err {
+      background-color: var(--error-bg);
+      color: var(--error-text);
+      border: 1px solid var(--error-border);
+    }
+
+    .status-pill.info {
+      background-color: var(--bg-selected);
+      color: var(--accent-teal);
+      border: 1px solid #b7dde6;
+    }
+
+    .monitor-columns {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0;
+    }
+
+    .monitor-col {
+      padding: 0.85rem 0.95rem;
+      min-width: 0;
+    }
+
+    .monitor-col + .monitor-col {
+      border-left: 1px solid var(--border-warm);
+      background-color: #ffffff;
+      border-radius: 0 0 calc(var(--radius-md) - 1px) 0;
+    }
+
+    .monitor-col-heading {
+      margin: 0 0 0.35rem 0;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-teal);
+    }
+
+    .monitor-col.tech .monitor-col-heading {
+      color: var(--accent-terracotta);
+    }
+
+    .monitor-plain-text {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--ink-primary);
+      line-height: 1.55;
+      overflow-wrap: break-word;
+    }
+
+    .monitor-tech-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--ink-secondary);
+      overflow-wrap: anywhere;
+    }
+
+    .monitor-tech-list strong {
+      color: var(--ink-primary);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 820px) {
+      .hero-card {
+        padding: 1.55rem 1.35rem;
+      }
+
+      .catalogue-workspace.has-selection,
+      .form-grid,
+      .monitor-columns {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .monitor-col + .monitor-col {
+        border-left: none;
+        border-top: 1px solid var(--border-warm);
+      }
+
+      .monitor-summary-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem;
+      }
+
+      .detail-grid dt {
+        margin-top: 0.65rem;
+      }
+
+      .detail-grid dt:first-of-type {
+        margin-top: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-shell">
+    <!-- Hero header with student authorship marker (Mohammad Zoubai s226617126) -->
+    <section class="hero-card" aria-labelledby="catalogueHeading">
+      <div class="hero-top">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+        </div>
+        <div>
+          <p class="hero-kicker">SIT725 Task 5.3D &middot; Ethical Software Engineering, MVC &amp; Safe Writes</p>
+          <h1 id="catalogueHeading">Books Catalogue developed by Mohammad Zoubai (s226617126)</h1>
+        </div>
+      </div>
+
+      <p class="hero-instruction">
+        Retrieve books from MongoDB, inspect individual titles, or test server-enforced safe writes (create and update) with real-time monitoring below.
+      </p>
+
+      <div class="hero-actions">
+        <button id="getAllBooksBtn" class="btn-primary" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="8" y1="6" x2="21" y2="6"></line>
+            <line x1="8" y1="12" x2="21" y2="12"></line>
+            <line x1="8" y1="18" x2="21" y2="18"></line>
+            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+          </svg>
+          <span>Get all books</span>
+        </button>
+
+        <button id="toggleCreateFormBtn" class="btn-secondary" type="button" aria-expanded="false">
+          <span>+ Add new book</span>
+        </button>
+
+        <button id="integrityCheckBtn" class="btn-subtle" type="button">
+          <span>Verify integrity endpoint</span>
+        </button>
+      </div>
+
+      <!-- Live status text for loading, empty-state, success, or error feedback -->
+      <div id="statusMessage" aria-live="polite"></div>
+    </section>
+
+    <!-- Safe-write Create Book panel (POST /api/books) -->
+    <section id="createBookPanel" class="panel hidden" aria-labelledby="createBookHeading">
+      <div class="panel-header">
+        <div>
+          <h2 id="createBookHeading" class="panel-title">Add New Book (Safe Write &middot; POST /api/books)</h2>
+          <span class="panel-hint">All field rules are enforced on the server via Mongoose schema validation.</span>
+        </div>
+        <button id="closeCreateFormBtn" class="btn-subtle" type="button">Close</button>
+      </div>
+
+      <div class="form-body">
+        <!-- novalidate allows testing server-side validation rules directly from the UI -->
+        <form id="createBookForm" novalidate>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="createId">Book ID (unique, immutable)</label>
+              <input id="createId" name="id" type="text" placeholder="e.g. b6" autocomplete="off" />
+              <span class="field-hint">2–32 chars: letters, digits, hyphens, or underscores.</span>
+            </div>
+
+            <div class="form-field">
+              <label for="createTitle">Title</label>
+              <input id="createTitle" name="title" type="text" placeholder="e.g. Dune" />
+              <span class="field-hint">2–150 characters; must include readable text.</span>
+            </div>
+
+            <div class="form-field">
+              <label for="createAuthor">Author</label>
+              <input id="createAuthor" name="author" type="text" placeholder="e.g. Frank Herbert" />
+              <span class="field-hint">2–100 characters; valid name characters (Unicode supported).</span>
+            </div>
+
+            <div class="form-field">
+              <label for="createYear">Publication Year</label>
+              <input id="createYear" name="year" type="number" placeholder="e.g. 1965" />
+              <span class="field-hint">Whole integer from 1450 up to the current year.</span>
+            </div>
+
+            <div class="form-field">
+              <label for="createGenre">Genre</label>
+              <select id="createGenre" name="genre">
+                <option value="">-- Select a genre --</option>
+                <option value="Science Fiction">Science Fiction</option>
+                <option value="Classic">Classic</option>
+                <option value="Historical Fiction">Historical Fiction</option>
+                <option value="Fantasy">Fantasy</option>
+                <option value="Fiction">Fiction</option>
+                <option value="Non-Fiction">Non-Fiction</option>
+                <option value="Mystery">Mystery</option>
+                <option value="Thriller">Thriller</option>
+                <option value="Biography">Biography</option>
+                <option value="History">History</option>
+                <option value="Science">Science</option>
+                <option value="Technology">Technology</option>
+                <option value="Philosophy">Philosophy</option>
+                <option value="Poetry">Poetry</option>
+                <option value="Romance">Romance</option>
+                <option value="Horror">Horror</option>
+                <option value="Other">Other</option>
+              </select>
+              <span class="field-hint">Must match the controlled catalogue vocabulary.</span>
+            </div>
+
+            <div class="form-field">
+              <label for="createPrice">Price (AUD)</label>
+              <input id="createPrice" name="price" type="text" placeholder="e.g. 24.95" />
+              <span class="field-hint">Decimal128 AUD: 0.01 to 10000.00 (max 2 decimal places).</span>
+            </div>
+
+            <div class="form-field full-width">
+              <label for="createSummary">Summary</label>
+              <textarea id="createSummary" name="summary" rows="3" placeholder="Concise overview of the book (10–1000 characters)..."></textarea>
+            </div>
+          </div>
+
+          <div class="form-footer">
+            <label class="checkbox-inline" for="injectUnknownCreate">
+              <input id="injectUnknownCreate" type="checkbox" />
+              <span>Attach unexpected test field (<code>hack: true</code>) to verify server rejection</span>
+            </label>
+
+            <div class="panel-header-actions">
+              <button type="reset" class="btn-subtle">Reset</button>
+              <button id="submitCreateBtn" type="submit" class="btn-primary">Create book</button>
+            </div>
+          </div>
+
+          <div id="createFormFeedback" class="form-feedback" aria-live="polite"></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Catalogue workspace: remains hidden until "Get all books" is clicked -->
+    <section id="catalogueWorkspace" class="catalogue-workspace hidden" aria-label="Books catalogue results">
+      <!-- Book list panel: displays ONLY each book's title and price in AUD -->
+      <div class="panel" aria-labelledby="listHeading">
+        <div class="panel-header">
+          <h2 id="listHeading" class="panel-title">Available Books</h2>
+          <span class="panel-hint">Select a title to view or update</span>
+        </div>
+        <ul id="booksList"></ul>
+      </div>
+
+      <!-- Single-book details & safe-write update panel -->
+      <article id="bookDetailPanel" class="panel hidden" aria-labelledby="detailHeading" aria-live="polite">
+        <div class="panel-header">
+          <h2 id="detailHeading" class="panel-title">Book Details</h2>
+          <div class="panel-header-actions">
+            <button id="editBookBtn" class="btn-subtle hidden" type="button">Edit book</button>
+            <button id="closeDetailBtn" class="btn-subtle" type="button" aria-label="Close book details">Close</button>
+          </div>
+        </div>
+        <div id="bookDetailContent" class="detail-body"></div>
+      </article>
+    </section>
+
+    <!-- Live Activity Monitor: explains what is happening in plain English AND technical terms -->
+    <section class="panel" aria-labelledby="monitorHeading">
+      <div class="panel-header">
+        <div>
+          <h2 id="monitorHeading" class="panel-title">Application Activity Monitor</h2>
+          <span class="panel-hint">Live dual-view trace showing what the app is doing in plain English and in technical terms</span>
+        </div>
+        <div class="panel-header-actions">
+          <button id="clearMonitorBtn" class="btn-subtle" type="button">Clear log</button>
+        </div>
+      </div>
+
+      <!-- High-level live status strip -->
+      <div class="monitor-summary-strip" aria-label="Application runtime summary">
+        <div class="monitor-metric">
+          <span class="monitor-metric-label">Integrity Check</span>
+          <span id="metricIntegrity" class="monitor-metric-value">Checking...</span>
+        </div>
+        <div class="monitor-metric">
+          <span class="monitor-metric-label">API Requests Logged</span>
+          <span id="metricRequests" class="monitor-metric-value">0</span>
+        </div>
+        <div class="monitor-metric">
+          <span class="monitor-metric-label">Last HTTP Status</span>
+          <span id="metricLastStatus" class="monitor-metric-value mono">Idle</span>
+        </div>
+        <div class="monitor-metric">
+          <span class="monitor-metric-label">Active MVC Pipeline</span>
+          <span id="metricPipeline" class="monitor-metric-value mono">View Ready</span>
+        </div>
+      </div>
+
+      <!-- Chronological feed (newest at top) -->
+      <div id="monitorFeed" class="monitor-feed" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Client-side controller script for the SIT725 Task 5.3D Books Catalogue UI.
+     *
+     * Communicates exclusively with the Express MVC REST API:
+     *   - GET  /api/integrity-check42 (204 No Content integrity probe)
+     *   - GET  /api/books             (list books with title and AUD price)
+     *   - GET  /api/books/:id         (single book detail)
+     *   - POST /api/books             (safe-write create with server-side validation)
+     *   - PUT  /api/books/:id         (safe-write atomic update with immutability enforcement)
+     *
+     * Every action is recorded in the Application Activity Monitor in both
+     * plain English and technical terms for transparency and accountability.
+     * All dynamic content is inserted safely using DOM APIs and `textContent`
+     * to prevent HTML/XSS injection.
+     */
+
+    const ALLOWED_GENRES = [
+      'Science Fiction',
+      'Classic',
+      'Historical Fiction',
+      'Fantasy',
+      'Fiction',
+      'Non-Fiction',
+      'Mystery',
+      'Thriller',
+      'Biography',
+      'History',
+      'Science',
+      'Technology',
+      'Philosophy',
+      'Poetry',
+      'Romance',
+      'Horror',
+      'Other'
+    ];
+
+    // Cache references to DOM elements across catalogue, forms, and monitor.
+    const getAllBooksBtn = document.getElementById('getAllBooksBtn');
+    const toggleCreateFormBtn = document.getElementById('toggleCreateFormBtn');
+    const integrityCheckBtn = document.getElementById('integrityCheckBtn');
+    const statusMessageEl = document.getElementById('statusMessage');
+
+    const createBookPanelEl = document.getElementById('createBookPanel');
+    const closeCreateFormBtn = document.getElementById('closeCreateFormBtn');
+    const createBookFormEl = document.getElementById('createBookForm');
+    const createFormFeedbackEl = document.getElementById('createFormFeedback');
+    const submitCreateBtn = document.getElementById('submitCreateBtn');
+    const injectUnknownCreateEl = document.getElementById('injectUnknownCreate');
+
+    const catalogueWorkspaceEl = document.getElementById('catalogueWorkspace');
+    const booksListEl = document.getElementById('booksList');
+    const bookDetailPanelEl = document.getElementById('bookDetailPanel');
+    const detailHeadingEl = document.getElementById('detailHeading');
+    const bookDetailContentEl = document.getElementById('bookDetailContent');
+    const editBookBtn = document.getElementById('editBookBtn');
+    const closeDetailBtn = document.getElementById('closeDetailBtn');
+
+    const monitorFeedEl = document.getElementById('monitorFeed');
+    const clearMonitorBtn = document.getElementById('clearMonitorBtn');
+    const metricIntegrityEl = document.getElementById('metricIntegrity');
+    const metricRequestsEl = document.getElementById('metricRequests');
+    const metricLastStatusEl = document.getElementById('metricLastStatus');
+    const metricPipelineEl = document.getElementById('metricPipeline');
+
+    // Track UI state and request tokens to prevent stale out-of-order renders.
+    let activeBook = null;
+    let detailRequestToken = 0;
+    let totalRequestsLogged = 0;
+
+    /**
+     * Safely extracts a readable price string from either a getter-serialised
+     * decimal string (e.g. '29.99') or a raw MongoDB Decimal128 JSON object.
+     *
+     * @param {string|Object|number} rawPrice - Price field returned by the API.
+     * @returns {string} Formatted numeric price string.
+     */
+    function extractPriceValue(rawPrice) {
+      if (typeof rawPrice === 'string') {
+        return rawPrice;
+      }
+      if (rawPrice && typeof rawPrice === 'object' && rawPrice.$numberDecimal) {
+        return String(rawPrice.$numberDecimal);
+      }
+      if (rawPrice !== null && rawPrice !== undefined) {
+        return String(rawPrice);
+      }
+      return '';
+    }
+
+    /**
+     * Formats the local time cleanly for monitor entries (HH:MM:SS).
+     *
+     * @returns {string} Formatted timestamp string.
+     */
+    function formatNowTime() {
+      return new Date().toLocaleTimeString('en-AU', {
+        hour12: false,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    }
+
+    /**
+     * Maps an HTTP status code or state string to a pill colour class.
+     *
+     * @param {number|string} status - HTTP status code or label.
+     * @returns {'ok'|'warn'|'err'|'info'} Visual badge tone.
+     */
+    function getStatusTone(status) {
+      if (typeof status === 'number') {
+        if (status >= 200 && status < 300) return 'ok';
+        if (status === 400 || status === 404 || status === 409) return 'warn';
+        return 'err';
+      }
+      return 'info';
+    }
+
+    /**
+     * Appends a new dual-explanation entry to the Application Activity Monitor
+     * and updates the live runtime metrics strip.
+     *
+     * @param {Object} event - Monitor event descriptor.
+     * @param {string} event.title - Short action title.
+     * @param {number|string} event.status - HTTP status code or lifecycle badge.
+     * @param {string} event.plainEnglish - Clear, non-technical explanation.
+     * @param {Array<{label: string, value: string}>} event.technical - Structured technical trace.
+     * @param {string} [event.pipeline] - Active MVC pipeline description.
+     * @param {boolean} [event.countAsRequest=false] - Whether to increment API request count.
+     */
+    function recordMonitorEvent({
+      title,
+      status,
+      plainEnglish,
+      technical,
+      pipeline,
+      countAsRequest = false
+    }) {
+      if (countAsRequest) {
+        totalRequestsLogged += 1;
+        metricRequestsEl.textContent = String(totalRequestsLogged);
+      }
+
+      if (status !== undefined && status !== null) {
+        metricLastStatusEl.textContent =
+          typeof status === 'number' ? `HTTP ${status}` : String(status);
+      }
+
+      if (pipeline) {
+        metricPipelineEl.textContent = pipeline;
+      }
+
+      const entry = document.createElement('div');
+      entry.className = 'monitor-entry';
+
+      const head = document.createElement('div');
+      head.className = 'monitor-entry-head';
+
+      const titleWrap = document.createElement('span');
+      titleWrap.className = 'monitor-entry-title';
+
+      const pill = document.createElement('span');
+      pill.className = `status-pill ${getStatusTone(status)}`;
+      pill.textContent = typeof status === 'number' ? `HTTP ${status}` : String(status);
+
+      const titleText = document.createElement('span');
+      titleText.textContent = title;
+
+      titleWrap.appendChild(pill);
+      titleWrap.appendChild(titleText);
+
+      const timeEl = document.createElement('span');
+      timeEl.className = 'monitor-entry-time';
+      timeEl.textContent = formatNowTime();
+
+      head.appendChild(titleWrap);
+      head.appendChild(timeEl);
+
+      const columns = document.createElement('div');
+      columns.className = 'monitor-columns';
+
+      // Left column: Plain English explanation
+      const plainCol = document.createElement('div');
+      plainCol.className = 'monitor-col';
+
+      const plainHeading = document.createElement('h3');
+      plainHeading.className = 'monitor-col-heading';
+      plainHeading.textContent = 'Plain English';
+
+      const plainParagraph = document.createElement('p');
+      plainParagraph.className = 'monitor-plain-text';
+      plainParagraph.textContent = plainEnglish;
+
+      plainCol.appendChild(plainHeading);
+      plainCol.appendChild(plainParagraph);
+
+      // Right column: Technical Terms trace
+      const techCol = document.createElement('div');
+      techCol.className = 'monitor-col tech';
+
+      const techHeading = document.createElement('h3');
+      techHeading.className = 'monitor-col-heading';
+      techHeading.textContent = 'Technical Terms';
+
+      const techList = document.createElement('ul');
+      techList.className = 'monitor-tech-list';
+
+      for (const item of technical) {
+        const li = document.createElement('li');
+        const strong = document.createElement('strong');
+        strong.textContent = `${item.label}: `;
+        li.appendChild(strong);
+        li.appendChild(document.createTextNode(item.value));
+        techList.appendChild(li);
+      }
+
+      techCol.appendChild(techHeading);
+      techCol.appendChild(techList);
+
+      columns.appendChild(plainCol);
+      columns.appendChild(techCol);
+
+      entry.appendChild(head);
+      entry.appendChild(columns);
+
+      // Insert newest event at the top and retain up to 25 recent events for efficiency.
+      monitorFeedEl.prepend(entry);
+      while (monitorFeedEl.children.length > 25) {
+        monitorFeedEl.removeChild(monitorFeedEl.lastElementChild);
+      }
+    }
+
+    /**
+     * Renders a feedback banner safely into any target container element.
+     *
+     * @param {HTMLElement} container - Target DOM element.
+     * @param {'success'|'error'|'info'|''} tone - Visual banner tone.
+     * @param {string} message - Primary summary text.
+     * @param {Array<string>} [errors=[]] - Optional bulleted validation messages.
+     */
+    function renderFeedbackBanner(container, tone, message, errors = []) {
+      container.innerHTML = '';
+      if (!message) return;
+
+      const box = document.createElement('div');
+      box.className = `banner ${tone}`;
+
+      const msgEl = document.createElement('div');
+      msgEl.textContent = message;
+      box.appendChild(msgEl);
+
+      if (Array.isArray(errors) && errors.length > 1) {
+        const list = document.createElement('ul');
+        for (const errText of errors) {
+          const li = document.createElement('li');
+          li.textContent = errText;
+          list.appendChild(li);
+        }
+        box.appendChild(list);
+      }
+
+      container.appendChild(box);
+    }
+
+    /**
+     * Hides the single-book detail panel and clears the active list highlight.
+     */
+    function clearBookDetail() {
+      activeBook = null;
+      bookDetailPanelEl.classList.add('hidden');
+      editBookBtn.classList.add('hidden');
+      detailHeadingEl.textContent = 'Book Details';
+      catalogueWorkspaceEl.classList.remove('has-selection');
+      bookDetailContentEl.innerHTML = '';
+
+      for (const btn of booksListEl.querySelectorAll('.book-item-btn')) {
+        btn.classList.remove('is-selected');
+        btn.setAttribute('aria-pressed', 'false');
+      }
+    }
+
+    /**
+     * Highlights the currently selected book row in the catalogue list.
+     *
+     * @param {string} selectedId - Book identifier currently being viewed.
+     */
+    function setSelectedListItem(selectedId) {
+      for (const btn of booksListEl.querySelectorAll('.book-item-btn')) {
+        const isCurrent = btn.dataset.bookId === selectedId;
+        btn.classList.toggle('is-selected', isCurrent);
+        btn.setAttribute('aria-pressed', String(isCurrent));
+      }
+    }
+
+    /**
+     * Renders the read-only detail view for a single book record.
+     *
+     * @param {Object} book - Single book object returned by GET /api/books/:id or PUT /api/books/:id.
+     */
+    function renderBookDetails(book) {
+      activeBook = book;
+      detailHeadingEl.textContent = 'Book Details';
+      editBookBtn.classList.remove('hidden');
+      editBookBtn.textContent = 'Edit book';
+      bookDetailContentEl.innerHTML = '';
+
+      const priceText = extractPriceValue(book.price);
+      const currency = book.currency || 'AUD';
+
+      const detailList = document.createElement('dl');
+      detailList.className = 'detail-grid';
+
+      const fields = [
+        { label: 'ID:', value: book.id, valueClass: 'detail-value-id' },
+        { label: 'Title:', value: book.title, valueClass: 'detail-value-title' },
+        { label: 'Author:', value: book.author, valueClass: '' },
+        { label: 'Year:', value: String(book.year), valueClass: '' },
+        { label: 'Genre:', value: book.genre, valueClass: 'detail-value-genre' },
+        { label: 'Summary:', value: book.summary, valueClass: 'detail-value-summary' },
+        { label: 'Price (AUD):', value: `${priceText} ${currency}`, valueClass: 'detail-value-price' }
+      ];
+
+      for (const field of fields) {
+        const termEl = document.createElement('dt');
+        termEl.textContent = field.label;
+
+        const descEl = document.createElement('dd');
+        if (field.valueClass) {
+          const span = document.createElement('span');
+          span.className = field.valueClass;
+          span.textContent = field.value;
+          descEl.appendChild(span);
+        } else {
+          descEl.textContent = field.value;
+        }
+
+        detailList.appendChild(termEl);
+        detailList.appendChild(descEl);
+      }
+
+      bookDetailContentEl.appendChild(detailList);
+    }
+
+    /**
+     * Renders an interactive Safe-Write Edit form for the currently selected book
+     * inside `#bookDetailContent`, enforcing read-only `id` display while also
+     * providing optional toggles to demonstrate server-side immutability and
+     * unexpected-field rejection.
+     *
+     * @param {Object} book - Currently selected book record.
+     */
+    function renderEditBookForm(book) {
+      detailHeadingEl.textContent = `Edit Book (${book.id})`;
+      editBookBtn.classList.add('hidden');
+      bookDetailContentEl.innerHTML = '';
+
+      const form = document.createElement('form');
+      form.setAttribute('novalidate', 'novalidate');
+
+      const grid = document.createElement('div');
+      grid.className = 'form-grid';
+
+      // Immutable ID field (read-only by default to reflect immutability rule).
+      const idField = buildInputField({
+        id: 'editId',
+        label: 'Book ID (immutable)',
+        type: 'text',
+        value: book.id,
+        readonly: true,
+        hint: 'Primary key cannot be modified via PUT.'
+      });
+
+      const titleField = buildInputField({
+        id: 'editTitle',
+        label: 'Title',
+        type: 'text',
+        value: book.title
+      });
+
+      const authorField = buildInputField({
+        id: 'editAuthor',
+        label: 'Author',
+        type: 'text',
+        value: book.author
+      });
+
+      const yearField = buildInputField({
+        id: 'editYear',
+        label: 'Publication Year',
+        type: 'number',
+        value: String(book.year)
+      });
+
+      // Controlled genre dropdown
+      const genreWrap = document.createElement('div');
+      genreWrap.className = 'form-field';
+      const genreLabel = document.createElement('label');
+      genreLabel.setAttribute('for', 'editGenre');
+      genreLabel.textContent = 'Genre';
+      const genreSelect = document.createElement('select');
+      genreSelect.id = 'editGenre';
+      for (const genreOption of ALLOWED_GENRES) {
+        const opt = document.createElement('option');
+        opt.value = genreOption;
+        opt.textContent = genreOption;
+        if (genreOption === book.genre) {
+          opt.selected = true;
+        }
+        genreSelect.appendChild(opt);
+      }
+      genreWrap.appendChild(genreLabel);
+      genreWrap.appendChild(genreSelect);
+
+      const priceField = buildInputField({
+        id: 'editPrice',
+        label: 'Price (AUD)',
+        type: 'text',
+        value: extractPriceValue(book.price)
+      });
+
+      // Summary textarea
+      const summaryWrap = document.createElement('div');
+      summaryWrap.className = 'form-field full-width';
+      const summaryLabel = document.createElement('label');
+      summaryLabel.setAttribute('for', 'editSummary');
+      summaryLabel.textContent = 'Summary';
+      const summaryTextarea = document.createElement('textarea');
+      summaryTextarea.id = 'editSummary';
+      summaryTextarea.rows = 3;
+      summaryTextarea.value = book.summary;
+      summaryWrap.appendChild(summaryLabel);
+      summaryWrap.appendChild(summaryTextarea);
+
+      grid.appendChild(idField.wrapper);
+      grid.appendChild(titleField.wrapper);
+      grid.appendChild(authorField.wrapper);
+      grid.appendChild(yearField.wrapper);
+      grid.appendChild(genreWrap);
+      grid.appendChild(priceField.wrapper);
+      grid.appendChild(summaryWrap);
+
+      // Optional checkboxes to test server-side immutability and unknown-field guards live
+      const testOptionsWrap = document.createElement('div');
+      testOptionsWrap.style.marginTop = '0.9rem';
+      testOptionsWrap.style.display = 'flex';
+      testOptionsWrap.style.flexDirection = 'column';
+      testOptionsWrap.style.gap = '0.4rem';
+
+      const immutableToggle = buildCheckbox(
+        'testImmutableUpdate',
+        'Attempt to send id: "b999" in PUT payload (verify 400 immutability rejection)'
+      );
+      const extraToggle = buildCheckbox(
+        'testExtraUpdate',
+        'Attach unexpected field hack: true in PUT payload (verify 400 safe-write rejection)'
+      );
+      testOptionsWrap.appendChild(immutableToggle.label);
+      testOptionsWrap.appendChild(extraToggle.label);
+
+      const footer = document.createElement('div');
+      footer.className = 'form-footer';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn-subtle';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.addEventListener('click', () => {
+        renderBookDetails(book);
+      });
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'submit';
+      saveBtn.className = 'btn-primary';
+      saveBtn.textContent = 'Save changes';
+
+      footer.appendChild(cancelBtn);
+      footer.appendChild(saveBtn);
+
+      const feedbackEl = document.createElement('div');
+      feedbackEl.className = 'form-feedback';
+      feedbackEl.setAttribute('aria-live', 'polite');
+
+      form.appendChild(grid);
+      form.appendChild(testOptionsWrap);
+      form.appendChild(footer);
+      form.appendChild(feedbackEl);
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        saveBtn.disabled = true;
+        renderFeedbackBanner(feedbackEl, 'info', 'Validating and saving changes on the server...');
+
+        const rawYear = yearField.input.value.trim();
+        const parsedYear = rawYear === '' ? undefined : Number(rawYear);
+
+        const payload = {
+          title: titleField.input.value,
+          author: authorField.input.value,
+          year: parsedYear,
+          genre: genreSelect.value,
+          summary: summaryTextarea.value,
+          price: priceField.input.value
+        };
+
+        if (immutableToggle.input.checked) {
+          payload.id = 'b999';
+        }
+        if (extraToggle.input.checked) {
+          payload.hack = true;
+        }
+
+        const startTime = performance.now();
+        try {
+          const res = await fetch(`/api/books/${encodeURIComponent(book.id)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const elapsedMs = Math.round(performance.now() - startTime);
+          const body = await res.json();
+
+          if (res.ok && body.data) {
+            recordMonitorEvent({
+              title: `Updated book '${book.id}'`,
+              status: res.status,
+              countAsRequest: true,
+              pipeline: 'PUT -> Controller -> Service -> Model -> MongoDB',
+              plainEnglish: `Your edits to "${body.data.title}" passed every server-side check and were saved safely to the database without changing the book's permanent ID (${book.id}).`,
+              technical: [
+                { label: 'HTTP', value: `PUT /api/books/${book.id} -> ${res.status} OK (${elapsedMs} ms)` },
+                { label: 'MVC Flow', value: 'routes/books.routes.js -> booksController.updateBook -> booksService.updateBook -> Book.findOneAndUpdate(runValidators: true)' },
+                { label: 'Safe Write', value: `Fields [${Object.keys(payload).join(', ')}]; atomic $set update with Decimal128 price (${extractPriceValue(body.data.price)} AUD)` },
+                { label: 'Principle', value: 'Product Quality & Reliability (atomicity + server-side schema enforcement)' }
+              ]
+            });
+
+            renderFeedbackBanner(statusMessageEl, 'success', `Book '${book.id}' updated successfully.`);
+            await loadAllBooks({ preserveSelectionId: book.id, silentMonitor: true });
+            renderBookDetails(body.data);
+          } else {
+            const errors = Array.isArray(body.errors) ? body.errors : [body.message];
+            renderFeedbackBanner(feedbackEl, 'error', body.message || `Update failed (HTTP ${res.status}).`, errors);
+
+            recordMonitorEvent({
+              title: `Blocked unsafe/invalid update on '${book.id}'`,
+              status: res.status,
+              countAsRequest: true,
+              pipeline: 'PUT -> Service/Model Validation Guard (Rejected)',
+              plainEnglish: `The server stopped this update before touching the database because the submitted data broke a catalogue rule: ${body.message}`,
+              technical: [
+                { label: 'HTTP', value: `PUT /api/books/${book.id} -> ${res.status} (${elapsedMs} ms)` },
+                { label: 'Payload Keys', value: `[${Object.keys(payload).join(', ')}]` },
+                { label: 'Rejection', value: errors.join(' | ') },
+                { label: 'Principle', value: 'Public Interest & Judgement (fail-closed server validation & immutability)' }
+              ]
+            });
+          }
+        } catch (err) {
+          const elapsedMs = Math.round(performance.now() - startTime);
+          renderFeedbackBanner(feedbackEl, 'error', 'Network or server error while updating the book.');
+          recordMonitorEvent({
+            title: `Update request failed for '${book.id}'`,
+            status: 'ERROR',
+            countAsRequest: true,
+            pipeline: 'Client Fetch Error',
+            plainEnglish: 'The browser could not reach the server to save your changes. Please ensure the Node.js server is running.',
+            technical: [
+              { label: 'HTTP', value: `PUT /api/books/${book.id} -> Network Failure (${elapsedMs} ms)` },
+              { label: 'Error', value: err.message }
+            ]
+          });
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+
+      bookDetailContentEl.appendChild(form);
+    }
+
+    /**
+     * Helper to build a labelled input field safely via DOM APIs.
+     */
+    function buildInputField({ id, label, type, value, readonly = false, hint = '' }) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'form-field';
+
+      const labelEl = document.createElement('label');
+      labelEl.setAttribute('for', id);
+      labelEl.textContent = label;
+
+      const input = document.createElement('input');
+      input.id = id;
+      input.type = type;
+      input.value = value ?? '';
+      if (readonly) {
+        input.readOnly = true;
+      }
+
+      wrapper.appendChild(labelEl);
+      wrapper.appendChild(input);
+
+      if (hint) {
+        const hintEl = document.createElement('span');
+        hintEl.className = 'field-hint';
+        hintEl.textContent = hint;
+        wrapper.appendChild(hintEl);
+      }
+
+      return { wrapper, input };
+    }
+
+    /**
+     * Helper to build an accessible checkbox option safely via DOM APIs.
+     */
+    function buildCheckbox(id, labelText) {
+      const label = document.createElement('label');
+      label.className = 'checkbox-inline';
+      label.setAttribute('for', id);
+
+      const input = document.createElement('input');
+      input.id = id;
+      input.type = 'checkbox';
+
+      const text = document.createElement('span');
+      text.textContent = labelText;
+
+      label.appendChild(input);
+      label.appendChild(text);
+      return { label, input };
+    }
+
+    /**
+     * Fetches a single book from GET /api/books/:id when clicked in the list.
+     *
+     * @param {string} bookId - Unique identifier of the clicked book (e.g. 'b1').
+     */
+    async function loadBookById(bookId) {
+      const currentToken = ++detailRequestToken;
+
+      setSelectedListItem(bookId);
+      catalogueWorkspaceEl.classList.add('has-selection');
+      bookDetailPanelEl.classList.remove('hidden');
+      editBookBtn.classList.add('hidden');
+      detailHeadingEl.textContent = 'Book Details';
+
+      bookDetailContentEl.innerHTML = '';
+      const loadingEl = document.createElement('p');
+      loadingEl.textContent = 'Loading book details...';
+      bookDetailContentEl.appendChild(loadingEl);
+
+      const startTime = performance.now();
+      try {
+        const res = await fetch(`/api/books/${encodeURIComponent(bookId)}`);
+        const elapsedMs = Math.round(performance.now() - startTime);
+        const body = await res.json();
+
+        if (currentToken !== detailRequestToken) return;
+
+        if (!res.ok || !body.data) {
+          renderFeedbackBanner(
+            bookDetailContentEl,
+            'error',
+            body?.message || `Unable to load book '${bookId}' (HTTP ${res.status}).`
+          );
+          recordMonitorEvent({
+            title: `Book '${bookId}' not found`,
+            status: res.status,
+            countAsRequest: true,
+            pipeline: 'GET -> Controller -> Service -> MongoDB (No Match)',
+            plainEnglish: `We asked the server for the book with ID "${bookId}", but no matching record exists in the database.`,
+            technical: [
+              { label: 'HTTP', value: `GET /api/books/${bookId} -> ${res.status} (${elapsedMs} ms)` },
+              { label: 'MVC Flow', value: 'routes/books.routes.js -> booksController.getBookById -> booksService.getBookById' },
+              { label: 'Response', value: body?.message || 'Not Found' }
+            ]
+          });
+          return;
+        }
+
+        renderBookDetails(body.data);
+        recordMonitorEvent({
+          title: `Loaded book '${body.data.id || bookId}'`,
+          status: res.status,
+          countAsRequest: true,
+          pipeline: 'GET -> Controller -> Service -> Model -> MongoDB',
+          plainEnglish: `Retrieved the full details for "${body.data.title}" by ${body.data.author} (${extractPriceValue(body.data.price)} ${body.data.currency || 'AUD'}) from MongoDB and displayed them safely.`,
+          technical: [
+            { label: 'HTTP', value: `GET /api/books/${bookId} -> ${res.status} OK (${elapsedMs} ms)` },
+            { label: 'MVC Flow', value: 'routes/books.routes.js -> booksController.getBookById -> booksService.getBookById -> Book.findOne({ id })' },
+            { label: 'Serialisation', value: `Decimal128 getter -> "${extractPriceValue(body.data.price)}" AUD; __v stripped; rendered via DOM textContent` },
+            { label: 'Accountability', value: body.developedBy || 'Mohammad Zoubai (s226617126)' }
+          ]
+        });
+      } catch (err) {
+        if (currentToken !== detailRequestToken) return;
+        const elapsedMs = Math.round(performance.now() - startTime);
+        renderFeedbackBanner(bookDetailContentEl, 'error', 'Unable to load details for this book from the server.');
+        recordMonitorEvent({
+          title: `Failed to fetch book '${bookId}'`,
+          status: 'ERROR',
+          countAsRequest: true,
+          pipeline: 'Client Fetch Error',
+          plainEnglish: `The browser could not fetch details for book "${bookId}" because of a connection error.`,
+          technical: [
+            { label: 'HTTP', value: `GET /api/books/${bookId} -> Network Error (${elapsedMs} ms)` },
+            { label: 'Error', value: err.message }
+          ]
+        });
+      }
+    }
+
+    /**
+     * Renders an array of books into `#booksList`, displaying ONLY each book's
+     * title and price in AUD.
+     *
+     * @param {Array<Object>} books - Array of books from `body.data`.
+     * @param {string|null} [preserveSelectionId=null] - Optional ID to keep highlighted.
+     */
+    function renderBooksList(books, preserveSelectionId = null) {
+      booksListEl.innerHTML = '';
+
+      if (!preserveSelectionId) {
+        clearBookDetail();
+      }
+
+      if (!Array.isArray(books) || books.length === 0) {
+        catalogueWorkspaceEl.classList.add('hidden');
+        renderFeedbackBanner(
+          statusMessageEl,
+          'info',
+          'No books found in the catalogue. Have you run the seed script (`npm run seed`)?'
+        );
+        return;
+      }
+
+      catalogueWorkspaceEl.classList.remove('hidden');
+
+      for (const book of books) {
+        const listItem = document.createElement('li');
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'book-item-btn';
+        button.dataset.bookId = book.id;
+        button.setAttribute('aria-pressed', 'false');
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'book-item-title';
+        titleSpan.textContent = book.title;
+
+        const priceSpan = document.createElement('span');
+        priceSpan.className = 'book-item-price';
+        const priceText = extractPriceValue(book.price);
+        const currency = book.currency || 'AUD';
+        priceSpan.textContent = `${priceText} ${currency}`;
+
+        button.appendChild(titleSpan);
+        button.appendChild(priceSpan);
+
+        button.addEventListener('click', () => {
+          loadBookById(book.id);
+        });
+
+        listItem.appendChild(button);
+        booksListEl.appendChild(listItem);
+      }
+
+      if (preserveSelectionId) {
+        setSelectedListItem(preserveSelectionId);
+      }
+    }
+
+    /**
+     * Fetches all books from GET /api/books.
+     *
+     * @param {Object} [options={}]
+     * @param {string|null} [options.preserveSelectionId=null] - Keep selected row highlighted.
+     * @param {boolean} [options.silentMonitor=false] - Skip redundant monitor log on internal refresh.
+     */
+    async function loadAllBooks({ preserveSelectionId = null, silentMonitor = false } = {}) {
+      getAllBooksBtn.disabled = true;
+      if (!silentMonitor) {
+        renderFeedbackBanner(statusMessageEl, 'info', 'Loading books from MongoDB...');
+      }
+
+      const startTime = performance.now();
+      try {
+        const res = await fetch('/api/books');
+        const elapsedMs = Math.round(performance.now() - startTime);
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const body = await res.json();
+        const books = Array.isArray(body.data) ? body.data : [];
+        if (!silentMonitor) {
+          statusMessageEl.innerHTML = '';
+        }
+        renderBooksList(books, preserveSelectionId);
+
+        if (!silentMonitor) {
+          recordMonitorEvent({
+            title: `Fetched catalogue (${books.length} books)`,
+            status: res.status,
+            countAsRequest: true,
+            pipeline: 'GET -> Controller -> Service -> Model -> MongoDB',
+            plainEnglish: `Loaded all ${books.length} book records from the MongoDB database and listed each title alongside its exact Australian dollar price.`,
+            technical: [
+              { label: 'HTTP', value: `GET /api/books -> ${res.status} OK (${elapsedMs} ms)` },
+              { label: 'MVC Flow', value: 'routes/books.routes.js -> booksController.getAllBooks -> booksService.getAllBooks -> Book.find({}).sort({ id: 1 })' },
+              { label: 'Records', value: `${books.length} JSON documents with Decimal128 prices serialised via schema getters` },
+              { label: 'Accountability', value: body.developedBy || 'Mohammad Zoubai (s226617126)' }
+            ]
+          });
+        }
+      } catch (err) {
+        const elapsedMs = Math.round(performance.now() - startTime);
+        booksListEl.innerHTML = '';
+        clearBookDetail();
+        catalogueWorkspaceEl.classList.add('hidden');
+        renderFeedbackBanner(statusMessageEl, 'error', 'Unable to load books from the server.');
+        recordMonitorEvent({
+          title: 'Failed to load catalogue',
+          status: 'ERROR',
+          countAsRequest: true,
+          pipeline: 'Client Fetch Error',
+          plainEnglish: 'Could not retrieve the books list from the server. Check that Express and MongoDB are running locally.',
+          technical: [
+            { label: 'HTTP', value: `GET /api/books -> Failure (${elapsedMs} ms)` },
+            { label: 'Error', value: err.message }
+          ]
+        });
+      } finally {
+        getAllBooksBtn.disabled = false;
+      }
+    }
+
+    /**
+     * Handles submission of the Add New Book form (POST /api/books).
+     */
+    async function handleCreateSubmit(event) {
+      event.preventDefault();
+      submitCreateBtn.disabled = true;
+      renderFeedbackBanner(createFormFeedbackEl, 'info', 'Sending payload to server for schema validation...');
+
+      const rawYear = document.getElementById('createYear').value.trim();
+      const parsedYear = rawYear === '' ? undefined : Number(rawYear);
+
+      const payload = {
+        id: document.getElementById('createId').value,
+        title: document.getElementById('createTitle').value,
+        author: document.getElementById('createAuthor').value,
+        year: parsedYear,
+        genre: document.getElementById('createGenre').value,
+        summary: document.getElementById('createSummary').value,
+        price: document.getElementById('createPrice').value
+      };
+
+      // Optional live demonstration of safe-write unknown-field rejection.
+      if (injectUnknownCreateEl.checked) {
+        payload.hack = true;
+      }
+
+      const startTime = performance.now();
+      try {
+        const res = await fetch('/api/books', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const elapsedMs = Math.round(performance.now() - startTime);
+        const body = await res.json();
+
+        if (res.status === 201 && body.data) {
+          renderFeedbackBanner(
+            createFormFeedbackEl,
+            'success',
+            `Created book '${body.data.id}' ("${body.data.title}") successfully.`
+          );
+          createBookFormEl.reset();
+
+          recordMonitorEvent({
+            title: `Created book '${body.data.id}'`,
+            status: res.status,
+            countAsRequest: true,
+            pipeline: 'POST -> Controller -> Service -> Model -> MongoDB',
+            plainEnglish: `Added "${body.data.title}" (ID: ${body.data.id}) to the catalogue after the server verified every field against the schema rules and confirmed the ID was unique.`,
+            technical: [
+              { label: 'HTTP', value: `POST /api/books -> ${res.status} Created (${elapsedMs} ms)` },
+              { label: 'MVC Flow', value: 'routes/books.routes.js -> booksController.createBook -> booksService.createBook -> new Book(safeCreate).save()' },
+              { label: 'Safe Write', value: `Allowlist verified (${Object.keys(payload).join(', ')}); BSON Decimal128 price stored (${extractPriceValue(body.data.price)} AUD)` },
+              { label: 'Principle', value: 'Product Quality & Correctness (server-side schema validation)' }
+            ]
+          });
+
+          // Refresh the catalogue list if it is already visible on screen.
+          if (!catalogueWorkspaceEl.classList.contains('hidden')) {
+            await loadAllBooks({ preserveSelectionId: body.data.id, silentMonitor: true });
+          }
+        } else {
+          const errors = Array.isArray(body.errors) ? body.errors : [body.message];
+          renderFeedbackBanner(
+            createFormFeedbackEl,
+            'error',
+            body.message || `Create rejected (HTTP ${res.status}).`,
+            errors
+          );
+
+          const isConflict = res.status === 409;
+          recordMonitorEvent({
+            title: isConflict
+              ? `Blocked duplicate ID '${payload.id}'`
+              : 'Blocked invalid create payload',
+            status: res.status,
+            countAsRequest: true,
+            pipeline: isConflict
+              ? 'POST -> MongoDB Unique Index Conflict (409)'
+              : 'POST -> Service/Model Validation Guard (400)',
+            plainEnglish: isConflict
+              ? `The server refused to create this book because another book already uses ID "${payload.id}". Blocking duplicates prevents accidentally overwriting existing records.`
+              : `The server rejected this new book before saving anything because one or more fields failed validation: ${body.message}`,
+            technical: [
+              { label: 'HTTP', value: `POST /api/books -> ${res.status} (${elapsedMs} ms)` },
+              { label: 'Payload Keys', value: `[${Object.keys(payload).join(', ')}]` },
+              { label: 'Rejection', value: errors.join(' | ') },
+              { label: 'Principle', value: isConflict ? 'Data Integrity & Reliability (unique primary key enforcement)' : 'Public Interest & Security (fail-closed validation & mass-assignment defence)' }
+            ]
+          });
+        }
+      } catch (err) {
+        const elapsedMs = Math.round(performance.now() - startTime);
+        renderFeedbackBanner(createFormFeedbackEl, 'error', 'Network or server error while creating the book.');
+        recordMonitorEvent({
+          title: 'Create request failed',
+          status: 'ERROR',
+          countAsRequest: true,
+          pipeline: 'Client Fetch Error',
+          plainEnglish: 'The browser could not reach the server to create the book.',
+          technical: [
+            { label: 'HTTP', value: `POST /api/books -> Network Error (${elapsedMs} ms)` },
+            { label: 'Error', value: err.message }
+          ]
+        });
+      } finally {
+        submitCreateBtn.disabled = false;
+      }
+    }
+
+    /**
+     * Calls GET /api/integrity-check42 and logs the HTTP 204 No Content response.
+     */
+    async function runIntegrityCheck() {
+      const startTime = performance.now();
+      try {
+        const res = await fetch('/api/integrity-check42');
+        const elapsedMs = Math.round(performance.now() - startTime);
+
+        if (res.status === 204) {
+          metricIntegrityEl.textContent = 'Verified (204)';
+          recordMonitorEvent({
+            title: 'Integrity check passed',
+            status: 204,
+            countAsRequest: true,
+            pipeline: 'GET /api/integrity-check42 -> 204 No Content',
+            plainEnglish: 'Confirmed that the server is healthy and responding correctly to the required Task 5.3D integrity probe.',
+            technical: [
+              { label: 'HTTP', value: `GET /api/integrity-check42 -> 204 No Content (${elapsedMs} ms)` },
+              { label: 'Handler', value: 'server.js -> app.get("/api/integrity-check42") -> res.status(204).end()' },
+              { label: 'Principle', value: 'Accountability & Verification (ACM/IEEE Principle 6: Profession)' }
+            ]
+          });
+        } else {
+          metricIntegrityEl.textContent = `Unexpected (${res.status})`;
+          recordMonitorEvent({
+            title: 'Integrity check returned unexpected status',
+            status: res.status,
+            countAsRequest: true,
+            pipeline: 'GET /api/integrity-check42',
+            plainEnglish: `Expected an empty 204 confirmation from the server, but received HTTP ${res.status}.`,
+            technical: [
+              { label: 'HTTP', value: `GET /api/integrity-check42 -> ${res.status} (${elapsedMs} ms)` }
+            ]
+          });
+        }
+      } catch (err) {
+        metricIntegrityEl.textContent = 'Unreachable';
+        recordMonitorEvent({
+          title: 'Integrity check unreachable',
+          status: 'ERROR',
+          countAsRequest: true,
+          pipeline: 'Server Offline',
+          plainEnglish: 'Could not reach the local Express server. Start the server with `npm start` inside 5.3D.',
+          technical: [
+            { label: 'HTTP', value: 'GET /api/integrity-check42 -> Network Failure' },
+            { label: 'Error', value: err.message }
+          ]
+        });
+      }
+    }
+
+    // Wire UI event listeners.
+    getAllBooksBtn.addEventListener('click', () => loadAllBooks());
+
+    toggleCreateFormBtn.addEventListener('click', () => {
+      const willOpen = createBookPanelEl.classList.contains('hidden');
+      createBookPanelEl.classList.toggle('hidden', !willOpen);
+      toggleCreateFormBtn.setAttribute('aria-expanded', String(willOpen));
+      createFormFeedbackEl.innerHTML = '';
+
+      recordMonitorEvent({
+        title: willOpen ? 'Opened Add New Book form' : 'Closed Add New Book form',
+        status: 'UI',
+        pipeline: 'View Layer (public/index.html)',
+        plainEnglish: willOpen
+          ? 'Opened the form to add a new book. When you submit, the server will check every field before saving.'
+          : 'Closed the new book creation form.',
+        technical: [
+          { label: 'Layer', value: 'View (Vanilla HTML/CSS/JS, novalidate enabled so server-side validation is authoritative)' },
+          { label: 'Target', value: 'POST /api/books -> allowlist [id, title, author, year, genre, summary, price]' }
+        ]
+      });
+    });
+
+    closeCreateFormBtn.addEventListener('click', () => {
+      createBookPanelEl.classList.add('hidden');
+      toggleCreateFormBtn.setAttribute('aria-expanded', 'false');
+    });
+
+    createBookFormEl.addEventListener('submit', handleCreateSubmit);
+
+    editBookBtn.addEventListener('click', () => {
+      if (!activeBook) return;
+      renderEditBookForm(activeBook);
+      recordMonitorEvent({
+        title: `Entered edit mode for '${activeBook.id}'`,
+        status: 'UI',
+        pipeline: 'View Layer -> Ready for PUT',
+        plainEnglish: `Opened the edit form for "${activeBook.title}". Its ID (${activeBook.id}) is locked so the book's identity cannot be altered.`,
+        technical: [
+          { label: 'Target', value: `PUT /api/books/${activeBook.id}` },
+          { label: 'Immutability', value: `Primary key '${activeBook.id}' excluded from normal PUT payload and rejected with HTTP 400 if supplied` }
+        ]
+      });
+    });
+
+    closeDetailBtn.addEventListener('click', clearBookDetail);
+    integrityCheckBtn.addEventListener('click', runIntegrityCheck);
+
+    clearMonitorBtn.addEventListener('click', () => {
+      monitorFeedEl.innerHTML = '';
+      recordMonitorEvent({
+        title: 'Monitor log cleared',
+        status: 'INFO',
+        pipeline: 'View Ready',
+        plainEnglish: 'Cleared previous activity entries. New actions and server responses will appear here in real time.',
+        technical: [
+          { label: 'State', value: `Total API requests since page load: ${totalRequestsLogged}` }
+        ]
+      });
+    });
+
+    // Initialise Monitor on page load and run the initial integrity check.
+    recordMonitorEvent({
+      title: 'Application initialised',
+      status: 'READY',
+      pipeline: 'View Ready (Vanilla HTML/CSS/JS)',
+      plainEnglish: 'The Books Catalogue interface is ready. Click "Get all books" to load the catalogue or "+ Add new book" to test safe writes.',
+      technical: [
+        { label: 'Architecture', value: 'MVC: public/index.html -> routes/books.routes.js -> controllers/books.controller.js -> services/books.service.js -> models/book.model.js -> MongoDB (booksDB)' },
+        { label: 'Authorship', value: 'Mohammad Zoubai (s226617126)' }
+      ]
+    });
+
+    runIntegrityCheck();
+  </script>
+</body>
+</html>
